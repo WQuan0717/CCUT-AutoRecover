@@ -1,0 +1,39 @@
+# Build output: publish installers as release assets, not Git source history.
+/dist/
+*.exe
+*.dll
+*.pdb
+/package-manifest.json
+
+# Never track machine-specific settings, credentials or deployment records.
+/diagnostics/
+/deployment/
+/ubuntu/
+**/backup*/
+credential.xml
+credential.json
+credential.*
+config.json
+state.json
+recovery-state.json
+runtime-status.json
+auth-ticket.txt
+controller-error.txt
+diagnostic.json
+*.log
+*.log.previous
+.env
+.env.*
+*.key
+*.pfx
+*.p12
+
+# Scratch files and editor state.
+*.tmp
+*.new
+runner-test-*/
+.vs/
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
