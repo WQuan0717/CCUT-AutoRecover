@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 import warnings
 
@@ -22,7 +23,7 @@ import warnings
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ccut_autologin as engine
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 UNIT = "ccut-autologin.service"
 PORTAL = "http://222.28.211.100/"
 
@@ -92,6 +93,20 @@ class Systemd:
         result = self.call("loginctl", "show-user", str(os.getuid()), "-p", "Linger", "--value", check=False)
         return result.returncode == 0 and result.stdout.strip() == "yes"
 
+    def wait_ready(self, state_dir):
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            result = self.call("systemctl", "--user", "show", UNIT, "-p", "MainPID", "--value", check=False)
+            try:
+                pid = int(result.stdout.strip())
+                observed = json.loads((state_dir / "daemon.json").read_text())["pid"]
+                if pid > 0 and pid == observed and self.active():
+                    return
+            except (OSError, ValueError, KeyError):
+                pass
+            time.sleep(0.25)
+        raise RuntimeError("认证服务未能完成启动；请使用 logs 查看原因。")
+
 
 def atomic_bytes(path: Path, data: bytes, mode=0o600):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -149,6 +164,11 @@ def unit_quote(value):
 
 
 def unit_text(paths):
+    credential_path = str(paths.config / "credential.json")
+    # LoadCredential is not a shell-like quoted assignment. Some systemd
+    # versions also cannot serialize credential sources containing spaces.
+    if any(char.isspace() or char in '\\"' for char in credential_path):
+        raise ValueError("凭据目录路径不能包含空白、引号或反斜线；请使用普通的用户配置目录。")
     return f'''[Unit]
 Description=CCUT headless campus portal recovery
 StartLimitIntervalSec=300
@@ -160,7 +180,7 @@ ExecStart=/usr/bin/python3 -I {unit_quote(paths.library / 'ccut_autologin.py')} 
 Environment={unit_quote('XDG_CONFIG_HOME=' + str(paths.config.parent))}
 Environment={unit_quote('XDG_STATE_HOME=' + str(paths.state.parent))}
 Environment=PYTHONUNBUFFERED=1
-LoadCredential={unit_quote('campus-login:' + str(paths.config / 'credential.json'))}
+LoadCredential=campus-login:{credential_path.replace('%', '%%')}
 Restart=on-failure
 RestartSec=15
 TimeoutStopSec=10
@@ -254,6 +274,7 @@ class Manager:
                 self.system.service("enable")
             if active or (fresh and (p.config / "credential.json").exists()):
                 self.system.service("start")
+                self.system.wait_ready(p.state)
         except Exception:
             self.system.call("systemctl", "--user", "stop", UNIT, check=False)
             restore(saved)
@@ -279,10 +300,12 @@ class Manager:
             if active or (enabled and self.paths.unit.exists()):
                 self.system.service("reset-failed")
                 self.system.service("restart")
+                self.system.wait_ready(self.paths.state)
         except Exception:
             restore(saved)
             if active:
                 self.system.service("restart")
+                self.system.wait_ready(self.paths.state)
             raise
         (self.paths.state / "account_attention").unlink(missing_ok=True)
         return {"saved": True, "password": "未显示", "active": self.system.active()}
@@ -456,6 +479,8 @@ def main(argv=None):
         if args.command == "start":
             manager.system.service("reset-failed")
         manager.system.service(args.command)
+        if args.command == "start":
+            manager.system.wait_ready(manager.paths.state)
         output = manager.status()
     elif args.command == "logs":
         if not 1 <= args.lines <= 1000:

@@ -4,15 +4,15 @@
 
 适用于 Ubuntu 22.04 及之后版本、Python 3.10+，且网络已由 NetworkManager 管理。依赖系统已有的 `curl`、`nmcli`、`dbus-monitor`、`stdbuf`、`systemctl` 和 `systemd-analyze`，没有 pip 依赖。不会自动安装依赖或更换网络管理器。
 
-[下载 Ubuntu 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.0)
+[下载 Ubuntu 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1)
 
 ## 安装
 
 先通过 SSH 登录 Ubuntu，以普通用户运行，不要对安装命令使用 `sudo`：
 
 ```bash
-tar -xzf CCUT-AutoRecover-Ubuntu-1.0.0.tar.gz
-cd ccut-autorecover-ubuntu-1.0.0
+tar -xzf CCUT-AutoRecover-Ubuntu-1.0.1.tar.gz
+cd ccut-autorecover-ubuntu-1.0.1
 
 # 查看网卡名称；以下 wlan0 只是示例，请换成你的实际网卡。
 python3 ccut_cli.py interfaces
@@ -104,7 +104,7 @@ sudo loginctl enable-linger "$USER"
 - 状态与代码配置备份：`~/.local/state/ccut-autologin/`
 - 用户服务：`~/.config/systemd/user/ccut-autologin.service`
 
-自定义 `XDG_CONFIG_HOME` / `XDG_STATE_HOME` 时，安装生成的服务会记录对应目录；后续管理命令需保持相同的环境。
+自定义 `XDG_CONFIG_HOME` / `XDG_STATE_HOME` 时，安装生成的服务会记录对应目录；后续管理命令需保持相同的环境。凭据路径不可包含空白、引号或反斜线，安装前会检查。
 
 ## 构建与测试
 
@@ -115,6 +115,8 @@ cd ubuntu
 python3 -m unittest -v test_ccut_autologin test_cli
 python3 build_package.py
 ```
+
+可选的真实 systemd 凭据加载回归测试：`CCUT_SYSTEMD_TEST=1 python3 -m unittest -v test_systemd_credentials`。它创建随机名称的临时用户单元，仅加载合成凭据，并在结束后移除测试单元，不操作校园网服务。
 
 输出位于 `ubuntu/dist/`，包含 `.tar.gz` 与 SHA-256 校验文件。安装包只从四个源文件的固定名单构建，不收集账号、配置或运行日志。管理测试显式注入临时目录与模拟的 systemd 接口，不操作测试机器上的真实用户服务；网络测试只访问环回 HTTP 服务。
 

@@ -17,6 +17,7 @@ class FakeSystemd:
         self.events = []
         self.fail_verify = False
         self.fail_restart = False
+        self.fail_ready = False
 
     def dependencies(self):
         self.events.append("dependencies")
@@ -62,11 +63,17 @@ class FakeSystemd:
     def reload(self):
         self.events.append("reload")
 
+    def wait_ready(self, state_dir):
+        self.events.append("ready")
+        if self.fail_ready:
+            self.fail_ready = False
+            raise RuntimeError("synthetic credential setup failure")
+
 
 class ManagementTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.paths = cli.Paths.for_home(Path(self.temp.name) / "home with spaces%")
+        self.paths = cli.Paths.for_home(Path(self.temp.name) / "home-test%")
         self.system = FakeSystemd()
         self.manager = cli.Manager(self.paths, self.system)
         self.source = Path(__file__).resolve().parent
@@ -147,6 +154,16 @@ class ManagementTests(unittest.TestCase):
         self.assertFalse(self.paths.unit.exists())
         self.assertFalse((self.paths.config / "credential.json").exists())
         self.assertFalse(self.system.enabled())
+
+    def test_startup_failure_after_start_rolls_back_upgrade(self):
+        self.install(); self.credential()
+        program = self.paths.library / "ccut_autologin.py"
+        program.write_bytes(b"old-engine")
+        self.system.fail_ready = True
+        with self.assertRaises(RuntimeError):
+            self.manager.install(self.source)
+        self.assertEqual(program.read_bytes(), b"old-engine")
+        self.assertTrue(self.system.active())
 
     def test_credential_restart_failure_restores_old_password(self):
         self.install(); self.credential()
@@ -235,10 +252,20 @@ class ManagementTests(unittest.TestCase):
 
     def test_unit_escapes_paths_and_never_contains_credentials(self):
         unit = cli.unit_text(self.paths)
-        self.assertIn('home with spaces%%', unit)
+        self.assertIn('home-test%%', unit)
         self.assertIn('LoadCredential=', unit)
+        self.assertIn('LoadCredential=campus-login:/', unit)
+        self.assertNotIn('LoadCredential="', unit)
         self.assertNotIn('Synthetic-Pass', unit)
         self.assertIn('NoNewPrivileges=yes', unit)
+
+    def test_unsupported_credential_path_rejected_before_installation(self):
+        paths = cli.Paths.for_home(Path(self.temp.name) / "home with spaces")
+        manager = cli.Manager(paths, self.system)
+        with self.assertRaises(ValueError):
+            manager.install(self.source, "wlan0")
+        self.assertFalse(paths.unit.exists())
+        self.assertNotIn("stop", self.system.events)
 
     def test_status_does_not_load_credentials(self):
         self.install(); self.credential()

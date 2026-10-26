@@ -5,7 +5,7 @@ from pathlib import Path
 import tarfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 FILES = ("ccut_autologin.py", "ccut_cli.py", "install.sh", "README.md")
 
 

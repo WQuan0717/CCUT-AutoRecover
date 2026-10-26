@@ -5,7 +5,7 @@
 - **Windows 10/11**：图形账号设置、Wi-Fi 自动连接、登录自启、托盘控制和卸载。
 - **Ubuntu 无桌面版**：通过命令安装、设置账号密码、管理网络名单、暂停和卸载；支持路由器 NAT 后的认证，不主动切换 Wi-Fi。详见 [Ubuntu 使用说明](ubuntu/README.md)。
 
-[Windows 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.1.0) · [Ubuntu 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.0) · [源码](https://github.com/WQuan0717/CCUT-AutoRecover)
+[Windows 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.1.0) · [Ubuntu 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1) · [源码](https://github.com/WQuan0717/CCUT-AutoRecover)
 
 这是独立源码项目；Windows 安装后的配置仍保存在 `%LOCALAPPDATA%\CCUT-AutoLogin`，与原版本兼容。Ubuntu 默认使用 `~/.config/ccut-autologin`。仓库不保存使用者的学号、密码、网卡配置或实验室机器信息。下文介绍 Windows 版，Ubuntu 的安装与管理命令见其独立说明。
 
