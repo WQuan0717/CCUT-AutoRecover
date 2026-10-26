@@ -1,6 +1,6 @@
 # 开发约定
 
-项目为 Windows 10/11 的校园网连接与网页认证恢复工具。请在 Windows PowerShell 5.1 中构建和测试；不需要另外安装 .NET SDK。
+Windows 版请在 Windows PowerShell 5.1 中构建和测试；不需要另外安装 .NET SDK。
 
 ```powershell
 .\Build-Package.ps1
@@ -8,6 +8,14 @@
 .\Test-Campus.ps1
 .\Test-Runner.ps1
 .\Test-Package.ps1
+```
+
+Ubuntu 版在 `ubuntu/` 目录，要求 Linux、Python 3.10+ 和已有的 NetworkManager 环境。测试服务操作必须显式注入 `Manager(paths, system)` 的模拟接口，不能指向当前用户正在使用的服务。
+
+```bash
+cd ubuntu
+python3 -m unittest -v test_ccut_autologin test_cli
+python3 build_package.py
 ```
 
 测试使用合成账号和临时目录。安装事务测试必须通过 `Install-CampusSettings -Platform` 显式注入模拟接口，不得用真实任务计划、运行中的控制器、注册表或当前安装目录代替测试环境。不要为了测试主动注销校园网、切换用户网络或修改定位权限。

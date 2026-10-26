@@ -1,10 +1,13 @@
 # CCUT AutoRecover · 校园网自动恢复
 
-面向 Windows 10/11 的校园网 Wi-Fi 与 Dr.COM 网页认证恢复工具。支持账号密码设置、登录 Windows 后自动启动、托盘控制和卸载；正常联网时等待系统通知，持续离线时退避重试。
+面向 Windows 与 Ubuntu 的校园网 Dr.COM 网页认证恢复工具。正常联网时等待系统通知，持续离线时退避重试。
 
-[获取安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/latest) · [源码](https://github.com/WQuan0717/CCUT-AutoRecover)
+- **Windows 10/11**：图形账号设置、Wi-Fi 自动连接、登录自启、托盘控制和卸载。
+- **Ubuntu 无桌面版**：通过命令安装、设置账号密码、管理网络名单、暂停和卸载；支持路由器 NAT 后的认证，不主动切换 Wi-Fi。详见 [Ubuntu 使用说明](ubuntu/README.md)。
 
-这是独立源码项目；安装后的配置仍保存在 `%LOCALAPPDATA%\CCUT-AutoLogin`，与原版本兼容。仓库不保存使用者的学号、密码或网卡配置。当前仓库维护 Windows 版，实验室 Ubuntu 部署资料不包含在内。
+[Windows 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.1.0) · [Ubuntu 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.0) · [源码](https://github.com/WQuan0717/CCUT-AutoRecover)
+
+这是独立源码项目；Windows 安装后的配置仍保存在 `%LOCALAPPDATA%\CCUT-AutoLogin`，与原版本兼容。Ubuntu 默认使用 `~/.config/ccut-autologin`。仓库不保存使用者的学号、密码、网卡配置或实验室机器信息。下文介绍 Windows 版，Ubuntu 的安装与管理命令见其独立说明。
 
 双击 **CCUT-AutoRecover-Setup-1.1.0.exe** 即可安装，可从本仓库 Releases 下载；自行构建的文件位于 `dist` 目录。安装窗口可以设置学号、校园网密码、物理无线网卡和校园网 Wi-Fi 名单；不在学校或尚未连接校园网时也能安装。已有账号时密码框留空可保留原密码，更换账号必须同时填写密码。
 

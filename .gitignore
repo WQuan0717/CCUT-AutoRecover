@@ -8,7 +8,9 @@
 # Never track machine-specific settings, credentials or deployment records.
 /diagnostics/
 /deployment/
-/ubuntu/
+__pycache__/
+*.pyc
+/ubuntu/dist/
 **/backup*/
 credential.xml
 credential.json
