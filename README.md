@@ -1,91 +1,158 @@
-# CCUT AutoRecover · 校园网自动恢复
+<p align="center"><img src="assets/campus.png" width="96" alt="CCUT 自动恢复，校门与无线信号"></p>
 
-面向 Windows 与 Ubuntu 的校园网 Dr.COM 网页认证恢复工具。正常联网时等待系统通知，持续离线时退避重试。
+<h1 align="center">CCUT AutoRecover · 校园网自动恢复</h1>
 
-- **Windows 10/11**：图形账号设置、Wi-Fi 自动连接、登录自启、托盘控制和卸载。
-- **Ubuntu 无桌面版**：通过命令安装、设置账号密码、管理网络名单、暂停和卸载；支持路由器 NAT 后的认证，不主动切换 Wi-Fi。详见 [Ubuntu 使用说明](ubuntu/README.md)。
+<p align="center">连接校园 Wi-Fi、完成 Dr.COM 网页认证，断网后按需重试。<br>正在用手机热点或有线网络时，保留当前连接。</p>
 
-[Windows 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.1.0) · [Ubuntu 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1) · [源码](https://github.com/WQuan0717/CCUT-AutoRecover)
+<p align="center">
+  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.2.0">Windows 1.2.0</a> ·
+  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1">Ubuntu 1.0.1</a> ·
+  <a href="ubuntu/README.md">Ubuntu 使用说明</a> ·
+  <a href="CONTRIBUTING.md">开发与测试</a>
+</p>
 
-这是独立源码项目；Windows 安装后的配置仍保存在 `%LOCALAPPDATA%\CCUT-AutoLogin`，与原版本兼容。Ubuntu 默认使用 `~/.config/ccut-autologin`。仓库不保存使用者的学号、密码、网卡配置或实验室机器信息。下文介绍 Windows 版，Ubuntu 的安装与管理命令见其独立说明。
+| 运行状态 | 托盘菜单 |
+| :---: | :---: |
+| <img src="docs/images/status.png" width="500" alt="校园网在线，显示目标网络、检查次数和下次检查时机"> | <img src="docs/images/tray.png" width="248" alt="从托盘查看状态、检查连接、暂停或打开设置"> |
 
-双击 **CCUT-AutoRecover-Setup-1.1.0.exe** 即可安装，可从本仓库 Releases 下载；自行构建的文件位于 `dist` 目录。安装窗口可以设置学号、校园网密码、物理无线网卡和校园网 Wi-Fi 名单；不在学校或尚未连接校园网时也能安装。已有账号时密码框留空可保留原密码，更换账号必须同时填写密码。
+这是为长春工业大学校园网环境开发的个人工具。正常上网时，程序在后台等待系统通知。电脑唤醒、网络改变或认证失效时，它会判断是否需要恢复校园网。离线时间较长时，重试间隔逐步延长。连接稳定后停止定时检查。
 
-工具默认支持已保存的 `CCUT-5G`、`CCUT-STU5G` 无线配置，共用本机加密保存的校园网账号。新 Wi-Fi 名称可在设置窗口按每行一个继续添加。请先用 Windows 手动连接新 Wi-Fi 一次，以保存无线配置；设置窗口中的密码是网页认证密码，不是 Wi-Fi 的接入密码。
+**最常用的两个操作**　左键单击托盘图标查看状态，右键单击快速暂停、恢复、切换网络或修改设置。关闭状态窗口后，托盘继续运行。
 
-安装完成后，从开始菜单的“CCUT 校园网自动恢复 → 账号与设置”、桌面快捷方式（可选），或托盘右键菜单进入设置。系统的“已安装的应用”及开始菜单提供卸载入口。按当前 Windows 用户安装，通常无需管理员权限；若以前的任务由管理员创建导致权限不足，请使用同一 Windows 用户提升权限后重试。卸载会删除程序、账号密码及安装目录中的加密备份，保留 Windows 的 Wi-Fi 配置。
+## 选择版本
 
-安装包只包含程序文件，不包含此电脑的账号密码、配置、网卡标识、日志或诊断资料。每次构建生成 SHA-256 校验文件。程序未签名。升级会备份旧文件与加密凭据，任务配置失败时尝试回退；暂停状态、手动切网保护及原任务禁用状态会保留。
+| 平台 | 下载 | 适合的场景 |
+| --- | --- | --- |
+| Windows 10 / 11 | [安装程序](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.0/CCUT-AutoRecover-Setup-1.2.0.exe) · [SHA-256](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.0/CCUT-AutoRecover-Setup-1.2.0.exe.sha256) | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
+| Ubuntu 22.04 及以上 | [命令行版](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1) · [安装和管理](ubuntu/README.md) | 通过 SSH 管理无桌面主机。使用 NetworkManager 事件，支持路由器 NAT 后的认证，不主动切换 Wi-Fi |
 
-已连接名单中的任意校园网时保留当前连接，不在两个校园网之间来回切换。需要恢复连接时，优先选择扫描到的校园网；Windows 限制扫描时，逐次尝试名单内已保存的配置，避免一直尝试一个不可用的名称。
+此仓库为私有仓库，下载需要登录有访问权限的 GitHub 账号。两个平台分别发布。本页以 Windows 为主。
 
-## 行为规则
+## 首次使用
 
-| 情况 | 行为 |
-|---|---|
-| 当前手机、有线、其他 Wi-Fi 或校园网可以上网 | 保持当前网络，联网稳定 30 秒后不再安排检测 |
-| 开机或唤醒 | 给系统约 20/15 秒恢复网络，再判断是否需要校园网兜底 |
-| 明确手动断开校园网，或手动选择其他 Wi-Fi | 保护 5 分钟；期间不抢回校园网。其他网络正常联网时持续保持它 |
-| 保护期结束后仍无网 | 恢复自动连接校园网和认证 |
-| 不明原因断开校园网 | 留出 60 秒操作时间，然后根据实际联网状态决定恢复 |
-| 校园网信号消失、连接失败、认证入口不可用 | 离线期间按 30、60、120、300 秒逐渐放缓重试，之后最多每 5 分钟一次 |
-| 校园网/认证入口恢复 | 有效恢复事件可以提前触发；自动完成连接和认证 |
-| 手动关闭 Wi-Fi、飞行模式、托盘暂停 | 停止自动连接和恢复，不自行打开 Wi-Fi |
-| 明确账号密码错误、账号停用、欠费或验证码 | 停止自动提交并提示处理；在修正后用托盘立即重试 |
-| 临时服务器或传输故障 | 不因累计三次就永久停止；按退避间隔继续等待恢复 |
-| 校园网直连正常，但实际应用出口仍不通 | 标记联网/代理故障，不重复校园网认证 |
+### 1. 准备 Wi-Fi
 
-手动行为以 Windows 无线连接日志判断，原因不明确时采用短保护期。程序自己的自动连接不算用户手动选择。新的手动操作会取消旧的工作；提交认证前再次核对网卡、来源 IP 和授权操作标记。
+在 Windows 中手动连接一次打算使用的校园 Wi-Fi，让系统保存无线配置。默认名称为 `CCUT-5G` 和 `CCUT-STU5G`。可以先在校外安装，回到学校后再完成首次无线连接。
 
-## 后台与操作
+### 2. 安装并填写账号
 
-`Campus.Controller.exe` 是无窗口的轻量监听进程，正常联网时休眠等待 Windows 网络通知，不每分钟启动脚本或发出检测请求。只有发生网络事件或离线恢复时才检测；认证需要时短暂调用 PowerShell。状态稳定后取消全部恢复计时。
+运行 **CCUT-AutoRecover-Setup-1.2.0.exe**。按当前 Windows 用户安装。安装包没有数字签名，可以在下载目录用 PowerShell 计算摘要，与发布页提供的校验文件核对。
 
-托盘图标右键提供 **暂停自动恢复**、**立即尝试校园网**、**账号与设置**、**查看状态与日志** 和 **退出本次运行**。暂停状态会保存，重启后仍暂停；“立即尝试校园网”是明确的人工指令，可解除暂停和手动保护，并尝试校园网。退出本次运行后，后续系统触发可再次启动；永久关闭请卸载。
+```powershell
+Get-FileHash .\CCUT-AutoRecover-Setup-1.2.0.exe -Algorithm SHA256
+Get-Content .\CCUT-AutoRecover-Setup-1.2.0.exe.sha256
+```
 
-- **Setup.cmd**：安装或修改账号密码。
-- **Check.cmd**：只读检查当前校园网认证状态，不提交账号密码。
-- **Retry.cmd**：通知监听器立即尝试校园网，也可从托盘操作。
-- **Uninstall.cmd**：停止任务、移除自动启动并删除保存的账号密码。
-- 安装目录：`%LOCALAPPDATA%\CCUT-AutoLogin`。
-- 恢复日志：安装目录内的 `recovery.log`。
-- 当前状态：安装目录内的 `runtime-status.json`，包括检查次数和下次检查时间；正常联网时下次检查时间为空。
+| 首次安装 | 已有账号 |
+| :---: | :---: |
+| ![首次安装表单](docs/images/setup.png) | ![账号与设置，使用演示账号](docs/images/settings.png) |
 
-## 网络和凭据
+| 设置项 | 填写方法 |
+| --- | --- |
+| 学号或校园网账号 | 填写平时在校园网网页认证时使用的账号 |
+| 校园网密码 | 填写网页认证密码。可用眼睛按钮临时查看刚输入的内容，窗口失去焦点时会重新遮挡 |
+| 无线网卡 | 选择实际连接校园 Wi-Fi 的物理网卡。更换 USB 网卡后记得重新选择 |
+| 校园网 Wi-Fi 名称 | 每行一个，注意大小写。只填写自己的校园网络，手机热点和家中网络无需添加 |
+| 创建桌面设置快捷方式 | 按需勾选。也可从开始菜单或托盘进入设置 |
 
-整体联网检测走当前应用出口，兼容 sing-box TUN。校园网认证固定走配置的无线接口，目前支持 `10.243.*` / `10.243.255.254` 和 `10.73.*` / `10.73.127.254` 两组地址与网关，保存在 `config.json` 的 `Networks` 配置。提交前核对 `http://222.28.211.100/` 的 Dr.COM 表单和来源 IP。不会修改 sing-box、手机网络、默认路由或 Wi-Fi 无线开关。
+点击「安装并启用」。安装后程序会在当前用户登录 Windows 时启动。右下角如果没有看到校门图标，先展开任务栏隐藏图标。
 
-密码使用 Windows DPAPI 加密，绑定当前 Windows 用户和本机。POST 内容经标准输入传递，不放在命令行或临时文件；日志不记录密码或响应正文。传输协议使用学校现有 HTTP 认证接口。
+### 3. 确认工作状态
 
-Windows 限制位置相关无线 API 时，程序可以读取无线开关和接口状态，但不能读取 SSID/扫描列表。此时只尝试已保存的指定校园网配置，由 Windows 判断是否在范围内；不会修改定位权限。联网时不会因此尝试连接校园网。
+左键单击图标，查看状态窗口上方的说明。刚启动时会给系统留出联网时间，网络稳定后「下次检查」显示「网络变化时」。**目标网络列出允许自动连接的 Wi-Fi，当前连接情况请看窗口上方。** 打开状态窗口只读取已有状态。
 
-## 验证和限制
+## 托盘与日常操作
 
-六类使用情景及暂停、关闭 Wi-Fi、错误账号、代理故障等边界，以及多校园网名单、连接保留、不可见时轮换尝试和两个网段识别，已通过 46 项测试。认证表单、请求绑定、表单编码、任务配置等既有测试亦已通过。支持 `CCUT-5G` 与 `CCUT-STU5G` 的已保存无线配置。模拟测试不等同于真实校园网故障，重新连接、休眠恢复和学校长时间故障仍需实际使用观察。
+| 当前可用的是其他网络 | 等待校园网恢复 |
+| :---: | :---: |
+| ![保留当前网络，可手动改连校园网](docs/images/other.png) | ![等待校园网络出现和重试倒计时](docs/images/waiting.png) |
 
-正常联网期间依赖 Windows 事件。如果网络静默失效、Windows 也未发出任何通知，工具可能直到下一次网络事件才发现；可从托盘立即重试。故障期间最长重试间隔 5 分钟，因此无恢复通知时可能需要等待接近 5 分钟。检测两处独立联网目标可降低误判，但目标同时不可用时仍可能误判。
+| 操作 | 结果 |
+| --- | --- |
+| 左键单击、双击，或点击右键菜单顶部 | 打开同一个状态窗口。按 Esc 或关闭窗口可返回后台 |
+| 检查连接 | 已经连接校园网时，立即按现有规则检查联网情况 |
+| 改连校园网 | 正在用其他可用网络或处于手动切网保护期时，先请你确认。切换可能中断正在使用的网络 |
+| 尝试校园网 | 离线时主动发起一次恢复。检查期间、暂停时或 Wi-Fi 关闭时按钮不可用 |
+| 暂停自动连接 | 取消正在等待的恢复操作，保持当前网络。暂停状态会保存到下次启动 |
+| 恢复自动连接 | 重新启用自动恢复并安排检查 |
+| 账号与设置 | 修改账号、网卡或网络名单。账号不变时密码留空可沿用已保存的密码 |
+| 打开运行日志 | 用系统默认应用打开本机的 `recovery.log` |
+| 退出本次运行 | 确认后退出当前程序。登录、唤醒或后续系统事件仍可能重新启动它。希望持续停用时请选择暂停 |
 
-需要 Windows 10/11、Windows PowerShell 5.1、自带 curl 和 .NET Framework；不需要额外运行时。源码为 `Campus.Policy.cs`、`Campus.Configuration.cs`、`Campus.Native.cs`、`Campus.Controller.cs` 和 `Campus.Auth.ps1`。`Build-Controller.ps1` 构建监听器，`Test-Recovery.ps1` 运行状态转换测试。
+| 已暂停 | 暂停时的菜单 |
+| :---: | :---: |
+| <img src="docs/images/paused.png" width="500" alt="暂停后保持当前网络，可以随时恢复"> | <img src="docs/images/tray-paused.png" width="248" alt="暂停时重试不可用，显示恢复自动连接"> |
+
+图标上的暂停标记表示自动恢复已暂停，感叹号表示账号、网络出口或无线权限需要检查。截图均由真实 Windows 窗体配合模拟状态生成，示例账号和网卡不对应个人配置。
+
+## 什么时候会自动连接
+
+- **当前网络可用**　继续使用手机热点、网线或已有 Wi-Fi。名单中的任意一个校园网已连接时，优先保留它。
+- **刚启动或刚唤醒**　监听器启动后约 20 秒、收到唤醒通知后约 15 秒再检查，避免与系统自动连接同时动作。
+- **主动断开或换网**　识别到手动断开校园网、选择其他 Wi-Fi 时，会留出约 5 分钟保护期。断开原因不明确时先等约 60 秒。其他网络持续可用时，保护期结束也会继续使用。
+- **校园网不可用**　重试间隔通常按 30、60、120、300 秒递增，之后最长每 5 分钟一次。系统报告网络变化时可以提前检查。连接稳定约 30 秒后停止定时重试。
+- **认证失败**　暂时的网络或服务器错误会重试。明确的账号、密码、欠费或验证码问题会暂停自动提交，等待手动处理。两次认证提交之间有冷却时间。
+- **Wi-Fi 已关闭**　尊重无线开关和飞行模式。程序不会自行打开 Wi-Fi，也不会修改路由、代理或定位权限。
+
+## 常见问题
+
+| 现象 | 可以先做什么 |
+| --- | --- |
+| 换了校园 Wi-Fi 名称后连不上 | 在 Windows 中先连接一次，再到「账号与设置」逐行补全名称。多个名称共用同一个认证账号 |
+| Wi-Fi 已连接，网页仍打不开 | 查看状态窗口。若在等待认证服务，稍后再试。若提示检查账号，在网页确认账号状态，再修改设置并重试 |
+| 开启 TUN 后提示网络出口异常 | 检查代理节点、分流规则及应用联网情况。校园网直连正常而应用出口异常时，程序会避免重复认证 |
+| 提示需要无线访问权限 | 检查 Windows 定位和桌面应用访问权限。系统只限制扫描时，程序可尝试已保存的校园网配置，判断是否在范围内由 Windows 完成 |
+| 明明断网却没有立刻重试 | 正常联网时依赖系统事件。静默故障可能要等下一条通知，也可以在托盘主动检查 |
+| 看不到托盘图标 | 先查看隐藏图标。若已退出，可在安装目录直接运行 `Campus.Controller.exe`。如果处于暂停状态，选择「恢复自动连接」 |
+| 更新账号后仍无法保存 | 确认当前 Windows 用户和原安装用户一致。仅在原任务需要更高权限时，使用同一用户以管理员身份运行安装程序 |
+
+### 查看本机状态
+
+在资源管理器地址栏输入 `%LOCALAPPDATA%\CCUT-AutoLogin` 即可打开安装目录。也可以运行以下只读命令。
+
+```powershell
+$dir = Join-Path $env:LOCALAPPDATA 'CCUT-AutoLogin'
+Get-Content (Join-Path $dir 'runtime-status.json') -Raw | ConvertFrom-Json
+Get-Content (Join-Path $dir 'recovery.log') -Tail 20 -Encoding UTF8
+```
+
+`Check.cmd` 只检查认证状态。**`Retry.cmd` 和开始菜单的「立即尝试校园网」是明确的人工重试指令**，会解除暂停和手动切网保护。一般操作建议用托盘菜单，方便先确认当前状态。
+
+## 更新、备份和卸载
+
+1. 升级前下载并核对新版本。使用原来的 Windows 账号直接运行安装包，无需先卸载。同一校园账号的密码框可留空，换账号时需重新输入。
+2. 安装会备份即将替换的文件。设置保存失败时程序会尝试恢复。保留升级脚本为 `Upgrade-PreserveSettings.ps1 -Payload <已校验的解包目录>`，适合维护现有安装。
+3. 卸载可从系统「已安装的应用」、开始菜单或安装目录的 `Uninstall.cmd` 进入。确认后删除程序、任务、保存的凭据和安装目录内的备份。Windows 已保存的 Wi-Fi 配置会保留。
+
+### 数据与适用范围
+
+- `config.json` 保存网卡、Wi-Fi 名单和认证网络配置。默认识别 `10.243.*` 与 `10.243.255.254`、`10.73.*` 与 `10.73.127.254` 两组网段与网关。其他学校或认证系统需要另外适配。
+- `credential.xml` 中的密码由 Windows 当前用户加密保存。认证使用学校现有的 HTTP 接口，传输过程没有 HTTPS 加密。程序会在提交前重新核对无线接口、来源地址和 Dr.COM 表单。
+- `recovery-state.json` 保存恢复策略的状态，`runtime-status.json` 记录本次检查次数及下次检查时间。日志可能包含网络名称。排查问题时请隐去个人信息，不要分享凭据文件、配置、认证票据或备份目录。
+- 联网检测使用两个独立目标。如果两个目标都无法访问，检测结果可能与个别应用的实际情况不同。
 
 ## 从源码构建
 
-使用 Windows 自带的 **Windows PowerShell 5.1**，不要用 PowerShell 7 运行构建脚本：
+Windows 版使用系统自带的 Windows PowerShell 5.1、.NET Framework 编译器和 curl。在仓库根目录执行以下命令，无需另装 .NET SDK。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Package.ps1
-```
-
-构建使用系统 .NET Framework 编译器，输出 `dist/CCUT-AutoRecover-Setup-1.1.0.exe` 和 SHA-256 校验文件，无需安装额外运行时或 SDK。
-
-## 测试
-
-```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-Interface.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-Recovery.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-Campus.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-Runner.ps1
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\Test-Package.ps1
 ```
 
-测试使用假账号、临时目录、环回 HTTP 服务和显式模拟的系统接口，不需要提交真实校园网认证。若机器上已有安装，安装包测试还会核对其任务定义与账号配置未被改变。
+构建结果位于 `dist/`，包括单文件安装包和 SHA-256 摘要。测试使用演示账号、独立目录、环回服务和模拟的系统接口。网络恢复测试模拟状态变化，真实校园网故障、切换地点和睡眠唤醒仍需结合实际环境验证。
 
-`Upgrade-PreserveSettings.ps1 -Payload <已校验的安装包解压目录>` 用于保留原账号和配置的升级；普通用户直接双击安装包即可。开发注意事项见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+| 源文件 | 负责的功能 |
+| --- | --- |
+| `Campus.Controller.cs`、`Campus.Policy.cs` | 系统事件、恢复时机、暂停和重试 |
+| `Campus.Configuration.cs`、`Campus.Native.cs` | 网络名单、无线接口与网段判断 |
+| `Campus.Art.cs`、`Campus.Visuals.cs` | 图标、校园插画、状态窗口、设置与托盘 |
+| `Campus.Setup.ps1`、`Campus.Install.psm1`、`Campus.Package.cs` | 用户设置、安装事务、快捷方式与卸载 |
+| `Campus.Auth.ps1`、`Campus.Core.psm1` | 认证检查和提交 |
+| [ubuntu/](ubuntu/README.md) | 无桌面环境的服务与命令行工具 |
+
+修改图标后运行 `Build-Icon.ps1` 重新生成九种尺寸的 ICO 和 PNG。界面截图由 `Test-Interface.ps1` 在默认与系统缩放下生成。更多约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。

@@ -1,0 +1,76 @@
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Windows.Forms;
+namespace CcutRecovery {
+    internal static class InterfaceTests {
+        static string output;
+        static void Require(bool ok,string check){if(!ok)throw new Exception(check);}
+        static void Capture(Control form,string name) {
+            form.CreateControl();form.PerformLayout();Application.DoEvents();
+            Size size=form.ClientSize;
+            using(var b=new Bitmap(size.Width,size.Height)){
+                form.DrawToBitmap(b,new Rectangle(Point.Empty,size));
+                b.Save(Path.Combine(output,name+".png"),ImageFormat.Png);
+            }
+        }
+        static void Page(Form f,string name) {
+            f.ShowInTaskbar=false;f.StartPosition=FormStartPosition.Manual;
+            f.Location=new Point(-20000,-20000);f.Show();Application.DoEvents();
+            if(f is SettingsWindow)((SettingsWindow)f).UserBox.Select(0,0);
+            Capture(f.Controls[0],name);
+        }
+        [STAThread] static int Main(string[] args){
+            try {
+                if(args.Length>1)CampusWindow.EnableDpi();
+                Application.EnableVisualStyles();
+                float scale;
+                using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=Math.Max(1f,g.DpiX/96f);
+                Console.WriteLine("Scale: "+scale);
+                output=Path.GetFullPath(args[0]);Directory.CreateDirectory(output);
+                foreach(bool editing in new[]{false,true})using(var f=new SettingsWindow(editing,editing)){
+                    f.AdapterBox.Items.Add("Wi-Fi  ·  Wireless 802.11ax");f.AdapterBox.SelectedIndex=0;
+                    f.ProfilesBox.Text="CCUT-5G\r\nCCUT-STU5G";f.DesktopBox.Checked=!editing;
+                    if(editing)f.UserBox.Text="demo-student";
+                    Require(f.PasswordBox.UseSystemPasswordChar&&f.ProfilesBox.Multiline&&f.AcceptButton==f.SaveAction,"Settings inputs");
+                    Page(f,editing?"settings":"setup");
+                    var eye=(Button)f.PasswordBox.Parent.Controls[f.PasswordBox.Parent.Controls.GetChildIndex(f.PasswordBox)+1];
+                    eye.PerformClick();Require(!f.PasswordBox.UseSystemPasswordChar,"Reveal password");
+                    eye.PerformClick();Require(f.PasswordBox.UseSystemPasswordChar,"Mask password");
+                    f.Close();
+                }
+                var v=new MonitorView{State="Online",Targets="CCUT-5G  /  CCUT-STU5G",Checks=12,Campus=true,Next=DateTime.MaxValue};
+                int actions=0;Action hit=delegate{actions++;};
+                using(var status=new MonitorWindow(()=>v,hit,hit,hit,hit))
+                using(var menu=new TrayMenu(scale,()=>v,hit,hit,hit,hit,hit,hit)){
+                    Page(status,"status");
+                    menu.AutoClose=false;menu.CreateControl();menu.PerformLayout();
+                    menu.Size=menu.GetPreferredSize(Size.Empty);
+                    Require(menu.Width>=scale*235 && menu.Height>=scale*270,"Tray dimensions");
+                    Capture(menu,"tray");
+                    Require(menu.Retry.Enabled&&menu.Pause.Text=="暂停自动连接"&&menu.Retry.Text=="检查连接","Ready actions");
+                    v.Campus=false;menu.Sync();
+                    Require(v.SwitchNetwork&&menu.Retry.Text=="改连校园网","Confirm when switching");
+                    status.Sync();Capture(status.Controls[0],"other");
+                    v.Campus=true;
+                    v.State="Paused";status.Sync();menu.Sync();
+                    Capture(status.Controls[0],"paused");Capture(menu,"tray-paused");
+                    Require(!menu.Retry.Enabled&&menu.Pause.Text=="恢复自动连接","Pause actions");
+                    v.State="WaitingForCampus";v.Next=DateTime.UtcNow.AddSeconds(60);status.Sync();menu.Sync();
+                    Capture(status.Controls[0],"waiting");
+                    Require(menu.Retry.Enabled&&v.Plan.Contains("秒"),"Waiting countdown");
+                    v.State="WifiOff";menu.Sync();Require(!menu.Retry.Enabled,"Wi-Fi off");
+                    v.State="Checking";v.Busy=true;menu.Sync();Require(!menu.Retry.Enabled,"Busy");
+                    v.State="AccountNeedsAttention";v.Busy=false;v.Next=DateTime.MaxValue;menu.Sync();
+                    Require(menu.Retry.Enabled&&v.Attention,"Account action");
+                    foreach(ToolStripItem item in menu.Items)if(item is ToolStripMenuItem)item.PerformClick();
+                    Require(actions==6,"Menu callbacks");
+                    status.Close();
+                }
+                Console.WriteLine("PASS: Windows forms, account inputs, menu states, actions and countdown. No network or installed settings used.");
+                return 0;
+            }catch(Exception e){Console.Error.WriteLine(e);return 1;}
+        }
+    }
+}

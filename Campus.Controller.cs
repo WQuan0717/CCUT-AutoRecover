@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -15,6 +15,11 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Xml;
+
+[assembly: System.Reflection.AssemblyTitle("CCUT 校园网自动恢复")]
+[assembly: System.Reflection.AssemblyProduct("CCUT AutoRecover")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 namespace CcutRecovery {
     internal sealed class Reply { public int Status; public string Body = ""; public string Location = ""; }
@@ -69,7 +74,12 @@ namespace CcutRecovery {
         private readonly List<EventLogWatcher> watchers = new List<EventLogWatcher>();
         private readonly System.Windows.Forms.Timer due = new System.Windows.Forms.Timer();
         private readonly NotifyIcon tray;
-        private readonly ToolStripMenuItem pauseItem;
+        private readonly TrayMenu menu;
+        private readonly Icon[] icons;
+        private int lastBadge=-1;
+        private bool inAction;
+        private MonitorWindow monitor;
+        private Process settingsProcess;
         private CancellationTokenSource cancellation;
         private bool busy, disposed, suspended;
         private long revision;
@@ -92,15 +102,15 @@ namespace CcutRecovery {
             policy = LoadPolicy(); policy.SuccessSince=DateTime.MinValue;
             wifi = new Wifi(config.AdapterId);
             ShowInTaskbar=false; FormBorderStyle=FormBorderStyle.FixedToolWindow; Opacity=0;
-            ContextMenuStrip menu = new ContextMenuStrip();
-            pauseItem = new ToolStripMenuItem("暂停自动恢复", null, delegate { policy.Paused=!policy.Paused; CancelWork(); if (!policy.Paused) { policy.Progress(); Schedule(1,"Resume",true); } else { due.Stop(); plannedTime=DateTime.MaxValue; Update("Paused"); } Save(); });
-            menu.Items.Add(pauseItem);
-            menu.Items.Add("立即尝试校园网", null, delegate { RequestRetry(); });
-            menu.Items.Add("账号与设置", null, delegate { OpenSettings(); });
-            menu.Items.Add("查看状态与日志", null, delegate { ShowStatus(); });
-            menu.Items.Add("退出本次运行", null, delegate { Close(); });
-            tray = new NotifyIcon { Icon=SystemIcons.Application, Text="CCUT 自动恢复：启动中", ContextMenuStrip=menu, Visible=true };
-            tray.DoubleClick += delegate { ShowStatus(); };
+            float scale;
+            using(Graphics g=Graphics.FromHwnd(IntPtr.Zero))scale=Math.Max(1f,g.DpiX/96f);
+            int size=Math.Max(16,SystemInformation.SmallIconSize.Width);
+            icons=new Icon[]{Art.AppIcon(size,0),Art.AppIcon(size,1),Art.AppIcon(size,2)};
+            menu=new TrayMenu(scale,Snapshot,ShowStatus,TogglePause,TryFromUi,OpenSettings,OpenLog,ConfirmExit);
+            tray=new NotifyIcon { Text="CCUT 自动恢复",ContextMenuStrip=menu };
+            RefreshUi();tray.Visible=true;
+            tray.MouseClick+=delegate(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left)ShowStatus();};
+            tray.MouseDoubleClick+=delegate(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left)ShowStatus();};
             due.Tick += delegate { due.Stop(); plannedTime=DateTime.MaxValue; BeginCycle(); };
             wifi.Changed += delegate(string kind) {
                 if (DateTime.UtcNow < ignoreScanUntil || policy.State=="Online" || policy.State=="Paused") return;
@@ -115,15 +125,14 @@ namespace CcutRecovery {
             });
             Watch("System", "*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]", delegate(XmlDocument e) { Signal("Wake",true); });
             Watch("System", "*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=42]]", delegate(XmlDocument e) { Post(delegate { CancelWork(); due.Stop(); plannedTime=DateTime.MaxValue; }); });
-            Shown += delegate { Hide(); Schedule(20,"Startup",true); Log("监听器已启动：正常联网期间不轮询；离线时按 30/60/120/300 秒重试。"); };
-            CreateHandle();
+            if(!IsHandleCreated)CreateHandle();
             retryEvent=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\CCUT-Recovery-Retry-"+WindowsIdentity.GetCurrent().User.Value);
             retryRegistration=ThreadPool.RegisterWaitForSingleObject(retryEvent,delegate(object unused,bool timeout) { Post(delegate { RequestRetry(); }); },null,Timeout.Infinite,false);
             stopEvent=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\CCUT-Recovery-Stop-"+WindowsIdentity.GetCurrent().User.Value);
             stopRegistration=ThreadPool.RegisterWaitForSingleObject(stopEvent,delegate(object unused,bool timeout) { Post(delegate { Close(); }); },null,Timeout.Infinite,false);
         }
         protected override void SetVisibleCore(bool value) { base.SetVisibleCore(false); if (!IsHandleCreated) CreateHandle(); }
-        public void Start() { Schedule(20,"Startup",true); Log("监听器已启动：正常联网期间不轮询；离线时按 30/60/120/300 秒重试。"); }
+        public void Start() { RefreshUi(); Schedule(20,"Startup",true); Log("监听器已启动：正常联网期间不轮询；离线时按 30/60/120/300 秒重试。"); }
         public void RequestRetry() { policy.RetryNow(); CancelWork(); warnedAccount=false; Schedule(1,"ExplicitRetry",true); Save(); }
         private void Watch(string channel, string query, Action<XmlDocument> handler) {
             try {
@@ -173,8 +182,9 @@ namespace CcutRecovery {
         }
         private void Signal(string kind, bool progress) {
             Post(delegate {
+                if(kind=="Wake")suspended=false;
                 if (policy.Paused) return;
-                if (kind=="Wake") { suspended=false; CancelWork(); policy.Progress(); }
+                if (kind=="Wake") { CancelWork(); policy.Progress(); }
                 else if (progress) policy.Progress();
                 // Events during our own scan/connect are collected; they never launch a parallel recovery.
                 if ((DateTime.UtcNow-lastCycle).TotalSeconds<5 && !progress) return;
@@ -196,12 +206,12 @@ namespace CcutRecovery {
         private void BeginCycle() {
             if (disposed || policy.Paused || suspended) return;
             if (busy) { Schedule(2,trigger,true); return; }
-            busy=true; cancellation=new CancellationTokenSource();
+            busy=true;inAction=false; cancellation=new CancellationTokenSource();
             CancellationToken cancel=cancellation.Token; long version=revision; lastCycle=DateTime.UtcNow; checks++;
-            string origin=trigger;
+            RefreshUi();
             Task.Run(delegate { return Observe(cancel); }).ContinueWith(delegate(Task<Observation> result) {
                 Post(delegate {
-                    busy=false;
+                    busy=false;RefreshUi();
                     if (disposed) return;
                     if (version!=revision || result.IsCanceled || (result.IsFaulted && result.Exception.InnerException is OperationCanceledException)) return;
                     if (result.IsFaulted) { policy.Backoff(DateTime.UtcNow); Update("TemporaryFailure"); Schedule((int)Math.Max(1,(policy.NextAttempt-DateTime.UtcNow).TotalSeconds),"Retry",true); return; }
@@ -258,7 +268,7 @@ namespace CcutRecovery {
             return null;
         }
         private void Connect(Observation o,long version,CancellationToken cancel) {
-            busy=true;
+            inAction=true;busy=true;RefreshUi();
             Task.Run(delegate {
                 // Revalidate effective internet and user intent immediately before switching Wi-Fi.
                 if (Transport.Online(cancel) && !policy.ExplicitCampus) return "Online";
@@ -272,7 +282,7 @@ namespace CcutRecovery {
                 Log("尝试连接校园网："+target);
                 wifi.Connect(target); return "Connecting";
             }).ContinueWith(delegate(Task<string> task) { Post(delegate {
-                busy=false;
+                busy=false;inAction=false;RefreshUi();
                 if(version!=revision) return;
                 if (task.IsFaulted) { policy.Backoff(DateTime.UtcNow); Update("WaitingForCampus"); Schedule((int)Math.Max(1,(policy.NextAttempt-DateTime.UtcNow).TotalSeconds),"Retry",true); }
                 else { policy.Backoff(DateTime.UtcNow); Schedule(task.Result=="Online" ? 1 : 30,"ConnectResult",true); }
@@ -280,7 +290,7 @@ namespace CcutRecovery {
             }); });
         }
         private void Authenticate(Observation o,long version,CancellationToken cancel) {
-            policy.LastPost=DateTime.UtcNow; Save(); busy=true;
+            policy.LastPost=DateTime.UtcNow;inAction=true;busy=true;Save();
             string ticket=Guid.NewGuid().ToString("N");
             File.WriteAllText(Path.Combine(dataDirectory,"auth-ticket.txt"),ticket);
             Task.Run(delegate {
@@ -289,7 +299,7 @@ namespace CcutRecovery {
                 string powershell=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"WindowsPowerShell","v1.0","powershell.exe");
                 return Transport.Run(powershell,"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+Path.Combine(directory,"Campus.Auth.ps1")+"\" -Address "+o.Address+" -Ticket "+ticket,cancel,40000).Trim();
             }).ContinueWith(delegate(Task<string> task) { Post(delegate {
-                busy=false;
+                busy=false;inAction=false;RefreshUi();
                 if(version!=revision) return;
                 string result=task.IsFaulted ? "TemporaryFailure" : task.Result;
                 policy.AuthResult(result,DateTime.UtcNow); Save();
@@ -302,6 +312,7 @@ namespace CcutRecovery {
             try { return json.Deserialize<Policy>(File.ReadAllText(Path.Combine(dataDirectory,"recovery-state.json"))) ?? new Policy(); } catch { return new Policy(); }
         }
         private void Save() {
+            RefreshUi();
             try {
                 Directory.CreateDirectory(dataDirectory); string path=Path.Combine(dataDirectory,"recovery-state.json");
                 File.WriteAllText(path+".tmp",json.Serialize(policy),Encoding.UTF8);
@@ -317,33 +328,86 @@ namespace CcutRecovery {
         }
         private void Update(string state) {
             if(lastLoggedState!=state) { Log("状态："+state); lastLoggedState=state; }
-            policy.State=state; tray.Text=("CCUT 自动恢复："+Label(state)); pauseItem.Checked=policy.Paused;
+            policy.State=state;RefreshUi();
         }
-        private static string Label(string state) {
-            switch(state) {
-                case "Online": return "当前网络可上网"; case "Stabilizing": return "确认联网稳定";
-                case "ManualGrace": return "等待你的网络切换"; case "Paused": return "已暂停";
-                case "WifiOff": return "Wi-Fi 已关闭"; case "Authenticating": return "正在认证";
-                case "WaitingForCampus": return "等待校园网出现"; case "WaitingForPortal": return "等待认证服务恢复";
-                case "AccountNeedsAttention": return "账号需要处理"; case "InternetOrProxyFault": return "联网或代理故障";
-                case "WifiPermissionRequired": return "无线访问权限不足"; default: return "正在恢复或等待重试";
+        private MonitorView Snapshot() {
+            string state=policy.State;
+            if(policy.Paused)state="Paused";
+            else if(checks==0&&!busy)state="Starting";
+            else if(busy && !inAction)state="Checking";
+            else if((trigger=="ExplicitRetry"||trigger=="UserCheck") && plannedTime!=DateTime.MaxValue && !inAction)state="Checking";
+            else if(state=="Paused")state="Starting";
+            return new MonitorView { State=state,Checks=checks,Campus=lastConnected,
+                Targets=String.Join("  /  ",config.CampusProfiles()),Next=plannedTime,
+                Busy=busy || state=="Checking" };
+        }
+        private void RefreshUi() {
+            if(disposed || tray==null)return;
+            MonitorView v=Snapshot();
+            int badge=v.Paused?1:v.Attention?2:0;
+            if(badge!=lastBadge){tray.Icon=icons[badge];lastBadge=badge;}
+            string text="CCUT 自动恢复 · "+v.Title;
+            if(tray.Text!=text)tray.Text=text;
+            if(menu.Visible)menu.Sync();
+            if(monitor!=null&&!monitor.IsDisposed)monitor.Sync();
+        }
+        private void TogglePause() {
+            policy.Paused=!policy.Paused;
+            CancelWork();
+            if(policy.Paused) {
+                due.Stop();plannedTime=DateTime.MaxValue;Update("Paused");
+            } else {
+                policy.Progress();Update("Starting");Schedule(1,"Resume",true);
             }
+            Save();
+        }
+        private void TryFromUi() {
+            var v=Snapshot();
+            if(!v.CanRetry)return;
+            if(v.CheckOnly){Schedule(1,"UserCheck",true);return;}
+            if(v.SwitchNetwork||policy.ManualUntil>DateTime.UtcNow) {
+                if(MessageBox.Show("将尝试连接校园 Wi-Fi，可能中断当前网络或提前结束手动切换保护。继续吗？",
+                    "切换到校园网",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            }
+            if(Snapshot().CanRetry)RequestRetry();
+        }
+        private void ShowStatus() {
+            if(monitor==null||monitor.IsDisposed) {
+                monitor=new MonitorWindow(Snapshot,TogglePause,TryFromUi,OpenSettings,OpenLog);
+                monitor.Show();
+            }
+            if(monitor.WindowState==FormWindowState.Minimized)monitor.WindowState=FormWindowState.Normal;
+            monitor.Sync();monitor.Activate();
+        }
+        private void OpenLog() {
+            string path=Path.Combine(dataDirectory,"recovery.log");
+            try {
+                if(!File.Exists(path)){Notify("运行日志","尚未生成日志，请稍后重试。");return;}
+                Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
+            } catch {Notify("无法打开日志","请在安装目录中查看 recovery.log。");}
+        }
+        private void ConfirmExit(){
+            if(MessageBox.Show("退出后将停止本次自动恢复，当前网络保持不变。下次登录 Windows 时仍按原设置启动。",
+               "退出 CCUT 自动恢复？",MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.OK)Close();
         }
         private void Notify(string title,string text) { tray.ShowBalloonTip(7000,title,text,ToolTipIcon.Info); }
-        private void ShowStatus() {
-            string next=plannedTime==DateTime.MaxValue ? "没有计划重试" : "约 "+Math.Max(0,(int)(plannedTime-DateTime.UtcNow).TotalSeconds)+" 秒后处理";
-            MessageBox.Show("状态："+Label(policy.State)+"\r\n"+next+"\r\n本次运行检查次数："+checks+"\r\n\r\n日志："+Path.Combine(dataDirectory,"recovery.log"),"CCUT 自动恢复",MessageBoxButtons.OK,MessageBoxIcon.Information);
-        }
         private void OpenSettings() {
-            try { Process.Start(new ProcessStartInfo(Path.Combine(directory,"Campus.Settings.exe"),"--settings") { UseShellExecute=true }); }
-            catch { MessageBox.Show("未能打开设置，请重新运行 CCUT 安装包。","CCUT 自动恢复",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
+            try {
+                if(settingsProcess!=null&&!settingsProcess.HasExited){Notify("账号与设置已打开","请在任务栏切换到设置窗口。");return;}
+                if(settingsProcess!=null)settingsProcess.Dispose();
+                settingsProcess=Process.Start(new ProcessStartInfo(Path.Combine(directory,"Campus.Settings.exe"),"--settings") { UseShellExecute=true });
+            } catch { MessageBox.Show("未能打开设置，请重新运行 CCUT 安装包。","CCUT 自动恢复",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
         }
         protected override void OnFormClosed(FormClosedEventArgs e) {
             disposed=true; CancelWork(); due.Stop(); due.Dispose();
             NetworkChange.NetworkAddressChanged-=AddressChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged-=PowerChanged;
             foreach(EventLogWatcher w in watchers) { w.Enabled=false; w.Dispose(); }
-            tray.Visible=false; tray.Dispose(); wifi.Dispose(); base.OnFormClosed(e);
+            if(monitor!=null&&!monitor.IsDisposed)monitor.Close();
+            tray.Visible=false; tray.Dispose();menu.Dispose();
+            foreach(Icon icon in icons)icon.Dispose();
+            if(settingsProcess!=null)settingsProcess.Dispose();
+            wifi.Dispose(); base.OnFormClosed(e);
             if(retryRegistration!=null) retryRegistration.Unregister(null);
             if(retryEvent!=null) retryEvent.Dispose();
             if(stopRegistration!=null) stopRegistration.Unregister(null);
@@ -376,7 +440,7 @@ namespace CcutRecovery {
                 bool created;
                 using(Mutex mutex=new Mutex(true,"Local\\CCUT-Recovery-"+WindowsIdentity.GetCurrent().User.Value,out created)) {
                     if(!created) return 0;
-                    Application.EnableVisualStyles();
+                    CampusWindow.EnableDpi();Application.EnableVisualStyles();
                     using(Controller controller=new Controller(root,config)) { controller.Start(); if(retry) controller.RequestRetry(); Application.Run(controller); }
                     mutex.ReleaseMutex();
                 }

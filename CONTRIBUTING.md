@@ -4,11 +4,14 @@ Windows 版请在 Windows PowerShell 5.1 中构建和测试；不需要另外安
 
 ```powershell
 .\Build-Package.ps1
+.\Test-Interface.ps1
 .\Test-Recovery.ps1
 .\Test-Campus.ps1
 .\Test-Runner.ps1
 .\Test-Package.ps1
 ```
+
+Windows 界面由 `Campus.Visuals.cs` 和 `Campus.Art.cs` 共同绘制。修改图标后先运行 `.\Build-Icon.ps1` 重新生成 `assets/campus.ico` 和 PNG。安装包与控制器均使用同一个图标文件。修改界面后运行 `.\Test-Interface.ps1`，检查 `dist/preview` 和 `dist/preview-native` 中的界面截图。确认文字、按钮和托盘在两种缩放下都完整，再将使用模拟账号的截图更新到 `docs/images/`。禁止使用真实个人配置截图。
 
 Ubuntu 版在 `ubuntu/` 目录，要求 Linux、Python 3.10+ 和已有的 NetworkManager 环境。测试服务操作必须显式注入 `Manager(paths, system)` 的模拟接口，不能指向当前用户正在使用的服务。
 
