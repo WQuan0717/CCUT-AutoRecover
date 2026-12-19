@@ -24,7 +24,7 @@ try {
         Copy-Item -LiteralPath $source -Destination (Join-Path $stage $name)
         $entries+=@{Name=$name;Sha256=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()}
     }
-    $manifest=@{Version='1.2.0';Files=$entries}
+    $manifest=@{Version='1.2.1';Files=$entries}
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $stage 'package-manifest.json') -Encoding UTF8
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip=Join-Path $stage 'payload.zip'
@@ -32,7 +32,7 @@ try {
     $null=New-Item -ItemType Directory -Path $content
     foreach($name in @($names)+@('package-manifest.json')){Move-Item -LiteralPath (Join-Path $stage $name) -Destination (Join-Path $content $name)}
     [IO.Compression.ZipFile]::CreateFromDirectory($content,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
-    $output=Join-Path $outputDirectory 'CCUT-AutoRecover-Setup-1.2.0.exe'
+    $output=Join-Path $outputDirectory 'CCUT-AutoRecover-Setup-1.2.1.exe'
     & $compiler /nologo /codepage:65001 /target:winexe ('/win32icon:'+(Join-Path $PSScriptRoot 'assets\campus.ico')) /platform:anycpu /optimize+ /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Web.Extensions.dll ('/resource:'+$zip+',Campus.Payload.zip') ('/out:'+$output) (Join-Path $PSScriptRoot 'Campus.Package.cs')
     if($LASTEXITCODE -ne 0){throw 'Installer compilation failed'}
     Copy-Item -LiteralPath $output -Destination (Join-Path $PSScriptRoot 'Campus.Settings.exe') -Force

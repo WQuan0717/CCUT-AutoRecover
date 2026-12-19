@@ -74,7 +74,7 @@ function Set-CampusAppRegistration {
     param([string]$Directory)
     $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CCUT-AutoLogin'
     $null=New-Item -Path $key -Force
-    $values=@{DisplayName='CCUT 校园网自动恢复';DisplayVersion='1.2.0';Publisher='CCUT AutoLogin';InstallLocation=$Directory;DisplayIcon=(Join-Path $Directory 'Campus.Settings.exe');UninstallString=('"'+(Join-Path $Directory 'Campus.Settings.exe')+'" --uninstall')}
+    $values=@{DisplayName='CCUT 校园网自动恢复';DisplayVersion='1.2.1';Publisher='CCUT AutoLogin';InstallLocation=$Directory;DisplayIcon=(Join-Path $Directory 'Campus.Settings.exe');UninstallString=('"'+(Join-Path $Directory 'Campus.Settings.exe')+'" --uninstall')}
     foreach($pair in $values.GetEnumerator()){Set-ItemProperty -LiteralPath $key -Name $pair.Key -Value $pair.Value}
     New-ItemProperty -LiteralPath $key -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
     New-ItemProperty -LiteralPath $key -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null

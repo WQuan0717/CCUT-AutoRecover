@@ -70,14 +70,18 @@ namespace CcutRecovery {
         public ActionButton(float scale,int kind,string text,string symbol) {
             this.kind=kind;this.scale=scale;Symbol=symbol;Text=text;
             Cursor=Cursors.Hand;FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;
-            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            UseVisualStyleBackColor=false;BackColor=Art.Paper;
+            SetStyle(ControlStyles.Opaque|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
         }
         protected override void OnMouseEnter(EventArgs e){over=true;Invalidate();base.OnMouseEnter(e);}
         protected override void OnMouseLeave(EventArgs e){over=down=false;Invalidate();base.OnMouseLeave(e);}
         protected override void OnMouseDown(MouseEventArgs e){down=true;Invalidate();base.OnMouseDown(e);}
         protected override void OnMouseUp(MouseEventArgs e){down=false;Invalidate();base.OnMouseUp(e);}
         protected override void OnPaint(PaintEventArgs e){
-            Graphics g=e.Graphics;Ui.Ready(g,scale);
+            // The buffered client area is rectangular, including the pixels outside the rounded face.
+            Graphics g=e.Graphics;
+            g.Clear(BackColor);
+            Ui.Ready(g,scale);
             float w=Width/scale,h=Height/scale;
             Color ink=kind==1?Color.White:Art.Pine;
             Color fill=kind==1?Art.Pine:kind==2?Color.White:BackColor;
@@ -106,7 +110,8 @@ namespace CcutRecovery {
             Text=caption;AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedSingle;
             StartPosition=FormStartPosition.CenterScreen;MaximizeBox=false;BackColor=Art.Paper;
             PageWidth=w;Banner=hero;
-            using(Graphics g=CreateGraphics())Zoom=Math.Max(1f,g.DpiX/96f);
+            // Creating the form handle here would center its default size before layout.
+            using(Graphics g=Graphics.FromHwnd(IntPtr.Zero))Zoom=Math.Max(1f,g.DpiX/96f);
             Font=Ui.Type(14*Zoom);
             mark=Art.AppIcon(32,0);Icon=mark;
             AutoScroll=true;page.Size=new Size(D(w),D(h));Controls.Add(page);

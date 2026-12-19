@@ -7,8 +7,26 @@ namespace CcutRecovery {
     internal static class InterfaceTests {
         static string output;
         static void Require(bool ok,string check){if(!ok)throw new Exception(check);}
+        // Whole-form DrawToBitmap may prepaint the parent behind each button.
+        // Check the independent paint pass using a dirty buffer like a live repaint.
+        sealed class ButtonProbe : Control {
+            public void Check(ActionButton button) {
+                using(var bitmap=new Bitmap(button.Width,button.Height))
+                using(var g=Graphics.FromImage(bitmap))
+                using(var paint=new PaintEventArgs(g,button.ClientRectangle)){
+                    g.Clear(Color.Magenta);
+                    InvokePaint(button,paint);
+                    foreach(int x in new[]{0,bitmap.Width-1})
+                    foreach(int y in new[]{0,bitmap.Height-1})
+                        Require(bitmap.GetPixel(x,y).ToArgb()==button.BackColor.ToArgb(),"Stale corner on "+button.Symbol+" "+button.Text);
+                }
+            }
+        }
         static void Capture(Control form,string name) {
             form.CreateControl();form.PerformLayout();Application.DoEvents();
+            using(var probe=new ButtonProbe()){
+                foreach(Control c in form.Controls)if(c is ActionButton)probe.Check((ActionButton)c);
+            }
             Size size=form.ClientSize;
             using(var b=new Bitmap(size.Width,size.Height)){
                 form.DrawToBitmap(b,new Rectangle(Point.Empty,size));
@@ -16,6 +34,7 @@ namespace CcutRecovery {
             }
         }
         static void Page(Form f,string name) {
+            Require(!f.IsHandleCreated,"Form created its window handle before placement");
             f.ShowInTaskbar=false;f.StartPosition=FormStartPosition.Manual;
             f.Location=new Point(-20000,-20000);f.Show();Application.DoEvents();
             if(f is SettingsWindow)((SettingsWindow)f).UserBox.Select(0,0);
@@ -68,7 +87,7 @@ namespace CcutRecovery {
                     Require(actions==6,"Menu callbacks");
                     status.Close();
                 }
-                Console.WriteLine("PASS: Windows forms, account inputs, menu states, actions and countdown. No network or installed settings used.");
+                Console.WriteLine("PASS: Windows forms, independent button repaints, account inputs, menu states, actions and countdown. No network or installed settings used.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         }

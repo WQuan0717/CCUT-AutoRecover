@@ -18,8 +18,8 @@ using System.Xml;
 
 [assembly: System.Reflection.AssemblyTitle("CCUT 校园网自动恢复")]
 [assembly: System.Reflection.AssemblyProduct("CCUT AutoRecover")]
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.1.0")]
 
 namespace CcutRecovery {
     internal sealed class Reply { public int Status; public string Body = ""; public string Location = ""; }

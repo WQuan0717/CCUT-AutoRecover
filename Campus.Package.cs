@@ -10,8 +10,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("CCUT 校园网自动恢复")]
 [assembly: AssemblyProduct("CCUT AutoRecover")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 internal sealed class PackageFile { public string Name { get; set; } public string Sha256 { get; set; } }
 internal sealed class PackageManifest { public string Version { get; set; } public PackageFile[] Files { get; set; } }
 internal static class CampusPackage {

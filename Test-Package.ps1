@@ -3,7 +3,7 @@ $script:checks=0
 function Assert([bool]$Condition,[string]$Name){if(-not $Condition){throw ('FAIL: '+$Name)};$script:checks++;Write-Output ('PASS: '+$Name)}
 $root=Join-Path $env:TEMP ('CCUT-PackageTest-'+[guid]::NewGuid().ToString('N'))
 $null=New-Item -ItemType Directory -Path $root
-$package=Join-Path $PSScriptRoot 'dist\CCUT-AutoRecover-Setup-1.2.0.exe'
+$package=Join-Path $PSScriptRoot 'dist\CCUT-AutoRecover-Setup-1.2.1.exe'
 $realTaskName='CCUT-AutoLogin-'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $realTask=Get-ScheduledTask -TaskName $realTaskName -ErrorAction SilentlyContinue
 $realTaskXml=if($realTask){Export-ScheduledTask -TaskName $realTaskName}else{$null}
@@ -23,7 +23,7 @@ try {
     $payload=Join-Path $root 'extracted payload'
     Assert ((Run-Gui $package ('--extract-only "'+$payload+'"') '') -eq 0) 'Single EXE extracts its embedded payload to a new directory containing spaces'
     $manifest=Get-Content -LiteralPath (Join-Path $payload 'package-manifest.json') -Raw | ConvertFrom-Json
-    Assert ($manifest.Version -eq '1.2.0') 'Installer manifest has release version'
+    Assert ($manifest.Version -eq '1.2.1') 'Installer manifest has release version'
     foreach($file in $manifest.Files){Assert ((Get-FileHash -LiteralPath (Join-Path $payload $file.Name)).Hash -eq $file.Sha256) ('Embedded hash matches '+$file.Name)}
     $names=@(Get-ChildItem -LiteralPath $payload -Name)
     Assert (@($names | Where-Object {$_ -match 'credential|config\.json|recovery-state|runtime-status|diagnostic|\.log$|^backup'}).Count -eq 0) 'Package excludes saved credentials, machine settings and logs'
