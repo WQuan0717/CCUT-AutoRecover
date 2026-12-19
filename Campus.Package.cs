@@ -10,8 +10,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("CCUT 校园网自动恢复")]
 [assembly: AssemblyProduct("CCUT AutoRecover")]
-[assembly: AssemblyVersion("1.2.1.0")]
-[assembly: AssemblyFileVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.2.2.0")]
+[assembly: AssemblyFileVersion("1.2.2.0")]
 internal sealed class PackageFile { public string Name { get; set; } public string Sha256 { get; set; } }
 internal sealed class PackageManifest { public string Version { get; set; } public PackageFile[] Files { get; set; } }
 internal static class CampusPackage {
@@ -42,6 +42,7 @@ internal static class CampusPackage {
         string extracted=null;
         bool detached=false;
         try {
+            CcutRecovery.CampusWindow.EnableDpi();
             Application.EnableVisualStyles();
             string mode=args.Length==0 ? "" : args[0];
             if(mode=="--extract-only") {
@@ -51,6 +52,8 @@ internal static class CampusPackage {
             if(args.Length>1 || (mode!="" && mode!="--settings" && mode!="--uninstall" && mode!="--validate-ui")) return 64;
             string root=Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             bool installed=String.Equals(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar),Path.GetFullPath(Data).TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase);
+            if(installed && (mode=="" || mode=="--settings") && File.Exists(Path.Combine(root,"config.json")))
+                return CcutRecovery.AccountEditor.Run(root);
             // Run uninstall from a temporary payload and exit this installed EXE first,
             // so Windows can remove the program without a delayed shell deletion.
             if(!installed || mode=="--uninstall") {

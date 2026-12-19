@@ -3,7 +3,6 @@ param([switch]$Uninstall,[switch]$SettingsOnly,[switch]$ValidateOnly,[string]$Ui
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-Import-Module ScheduledTasks -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Campus.Install.psm1') -Force
 # Load a memory copy so setup never locks the controller being replaced.
 $null=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'Campus.Controller.exe')))

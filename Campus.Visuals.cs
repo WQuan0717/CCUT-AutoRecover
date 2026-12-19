@@ -37,7 +37,14 @@ namespace CcutRecovery {
                     case "play":
                         g.FillPolygon(brush,new[]{new Point(6,3),new Point(20,12),new Point(6,21)});break;
                     case "retry":
-                        g.DrawArc(p,3,3,18,18,-69,305);g.DrawLines(p,new[]{new Point(4,4),new Point(4,10),new Point(10,10)});break;
+                        // Clockwise arc ending at 315 degrees. Follow the tangent to the arrow tip.
+                        using(var arrow=new GraphicsPath()){
+                            arrow.AddArc(3,3,18,18,10,305);
+                            arrow.AddLine(arrow.GetLastPoint(),new PointF(21,8.27f));
+                            g.DrawPath(p,arrow);
+                            g.DrawLines(p,new[]{new PointF(15,8.27f),new PointF(21,8.27f),new PointF(21,2.27f)});
+                        }
+                        break;
                     case "settings":
                         g.DrawLine(p,3,7,6,7);g.DrawLine(p,12,7,21,7);g.DrawEllipse(p,6,4,6,6);
                         g.DrawLine(p,3,17,12,17);g.DrawLine(p,18,17,21,17);g.DrawEllipse(p,12,14,6,6);break;
@@ -157,6 +164,7 @@ namespace CcutRecovery {
         public readonly Label Feedback;
         readonly bool editing,stored;
         readonly ActionButton reveal;
+        public void MaskPassword(){if(!PasswordBox.UseSystemPasswordChar)TogglePassword();}
         public SettingsWindow(bool editing,bool stored) : base(560,628,116,
             editing?"CCUT 自动恢复  ·  账号与设置":"CCUT 自动恢复  ·  安装") {
             this.editing=editing;this.stored=stored;MinimizeBox=false;
@@ -218,6 +226,7 @@ namespace CcutRecovery {
         }
     }
 
+#if !SETTINGS_ONLY
     // A view of the last observation. Refreshing a window never triggers a network check.
     internal sealed class MonitorView {
         public string State,Targets;
@@ -407,4 +416,5 @@ namespace CcutRecovery {
             protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){}
         }
     }
+#endif
 }

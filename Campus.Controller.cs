@@ -18,8 +18,8 @@ using System.Xml;
 
 [assembly: System.Reflection.AssemblyTitle("CCUT 校园网自动恢复")]
 [assembly: System.Reflection.AssemblyProduct("CCUT AutoRecover")]
-[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.2.0")]
 
 namespace CcutRecovery {
     internal sealed class Reply { public int Status; public string Body = ""; public string Location = ""; }
@@ -391,11 +391,18 @@ namespace CcutRecovery {
                "退出 CCUT 自动恢复？",MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.OK)Close();
         }
         private void Notify(string title,string text) { tray.ShowBalloonTip(7000,title,text,ToolTipIcon.Info); }
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr handle);
         private void OpenSettings() {
             try {
-                if(settingsProcess!=null&&!settingsProcess.HasExited){Notify("账号与设置已打开","请在任务栏切换到设置窗口。");return;}
+                if(settingsProcess!=null&&!settingsProcess.HasExited){
+                    settingsProcess.Refresh();
+                    var handle=settingsProcess.MainWindowHandle;
+                    if(handle!=IntPtr.Zero&&!SetForegroundWindow(handle))Notify("账号与设置已打开","请在任务栏切换到设置窗口。");
+                    return;
+                }
                 if(settingsProcess!=null)settingsProcess.Dispose();
-                settingsProcess=Process.Start(new ProcessStartInfo(Path.Combine(directory,"Campus.Settings.exe"),"--settings") { UseShellExecute=true });
+                settingsProcess=Process.Start(new ProcessStartInfo(Path.Combine(directory,"Campus.Settings.exe"),"--settings") { UseShellExecute=false });
             } catch { MessageBox.Show("未能打开设置，请重新运行 CCUT 安装包。","CCUT 自动恢复",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
         }
         protected override void OnFormClosed(FormClosedEventArgs e) {

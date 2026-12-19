@@ -3,7 +3,7 @@ $script:checks=0
 function Assert([bool]$Condition,[string]$Name){if(-not $Condition){throw ('FAIL: '+$Name)};$script:checks++;Write-Output ('PASS: '+$Name)}
 $root=Join-Path $env:TEMP ('CCUT-PackageTest-'+[guid]::NewGuid().ToString('N'))
 $null=New-Item -ItemType Directory -Path $root
-$package=Join-Path $PSScriptRoot 'dist\CCUT-AutoRecover-Setup-1.2.1.exe'
+$package=Join-Path $PSScriptRoot 'dist\CCUT-AutoRecover-Setup-1.2.2.exe'
 $realTaskName='CCUT-AutoLogin-'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $realTask=Get-ScheduledTask -TaskName $realTaskName -ErrorAction SilentlyContinue
 $realTaskXml=if($realTask){Export-ScheduledTask -TaskName $realTaskName}else{$null}
@@ -23,7 +23,7 @@ try {
     $payload=Join-Path $root 'extracted payload'
     Assert ((Run-Gui $package ('--extract-only "'+$payload+'"') '') -eq 0) 'Single EXE extracts its embedded payload to a new directory containing spaces'
     $manifest=Get-Content -LiteralPath (Join-Path $payload 'package-manifest.json') -Raw | ConvertFrom-Json
-    Assert ($manifest.Version -eq '1.2.1') 'Installer manifest has release version'
+    Assert ($manifest.Version -eq '1.2.2') 'Installer manifest has release version'
     foreach($file in $manifest.Files){Assert ((Get-FileHash -LiteralPath (Join-Path $payload $file.Name)).Hash -eq $file.Sha256) ('Embedded hash matches '+$file.Name)}
     $names=@(Get-ChildItem -LiteralPath $payload -Name)
     Assert (@($names | Where-Object {$_ -match 'credential|config\.json|recovery-state|runtime-status|diagnostic|\.log$|^backup'}).Count -eq 0) 'Package excludes saved credentials, machine settings and logs'
@@ -83,6 +83,56 @@ try {
     Assert ((Get-FileHash -LiteralPath (Join-Path $destination 'credential.xml')).Hash -eq $credentialHash) 'Leaving existing password blank preserves encrypted credential bytes'
     Assert ($state.Paused -and $state.ManualUntil -eq '2099-01-01T00:00:00Z' -and -not $state.AccountBlocked) 'Credential settings preserve pause and manual grace while clearing account error'
     Assert (-not $updated.AutoStartEnabled -and $platformState.Task.State -eq 'Disabled') 'Settings preserve an explicitly disabled startup task'
+    # The packaged native editor passes credentials in memory via a private PowerShell
+    # runspace. Exercise its real module with a fake platform in a separate directory.
+    $isolated=[string](Join-Path $root 'account editor')
+    $null=New-Item -ItemType Directory -Path $isolated
+    foreach($file in 'config.json','credential.xml','Campus.Core.psm1'){
+        Copy-Item -LiteralPath (Join-Path $destination $file) -Destination (Join-Path $isolated $file)
+    }
+    Copy-Item -LiteralPath (Join-Path $payload 'Campus.Install.psm1') -Destination (Join-Path $isolated 'TestInstall.psm1')
+    @'
+Import-Module (Join-Path $PSScriptRoot 'TestInstall.psm1') -Force
+function Update-CampusAccount {
+    [CmdletBinding()]
+    param([string]$Directory,[string]$AdapterId,[string]$UserName,[string[]]$Profiles,
+          [Security.SecureString]$Password,[switch]$Desktop)
+    $mock=@{
+        GetTask={param($name) [pscustomobject]@{State='Disabled'}}
+        ExportTask={param($name) '<old-task />'}
+        Stop={}; Register={}; Start={throw 'Unexpected startup'}; Remove={}; Disable={}
+        Shortcuts={}; RegisterApp={}
+    }
+    TestInstall\Update-CampusAccount @PSBoundParameters -Platform $mock
+}
+Export-ModuleMember -Function Update-CampusAccount
+'@ | Set-Content -LiteralPath (Join-Path $isolated 'Campus.Install.psm1') -Encoding UTF8
+    $binary=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $payload 'Campus.Settings.exe')))
+    $editor=$binary.GetType('CcutRecovery.AccountEditor',$true)
+    $flags=[Reflection.BindingFlags]'Static,NonPublic'
+    $readUser=$editor.GetMethod('ReadUser',$flags)
+    Assert ($readUser.Invoke($null,@($isolated)) -ceq 'test-student') 'Native settings read the existing display name'
+    $save=$editor.GetMethod('Save',$flags)
+    $parameters=[object[]]::new(6)
+    $parameters[0]=$isolated
+    $parameters[1]=[guid]$id
+    $parameters[2]='test-student'
+    $parameters[3]=[Security.SecureString]::new()
+    $parameters[4]=[string[]]@('CCUT-5G','实验室校园网')
+    $parameters[5]=$false
+    $reply=$save.Invoke($null,$parameters)
+    $saved=Get-Content -LiteralPath (Join-Path $isolated 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert ($reply -match '保持禁用' -and ($saved.Profiles -join ',') -ceq 'CCUT-5G,实验室校园网' -and $saved.Extra -eq 'keep-me') 'Native save preserves disabled startup and extra settings'
+    Assert ((Get-FileHash -LiteralPath (Join-Path $isolated 'credential.xml')).Hash -eq $credentialHash) 'Native save preserves existing credential when password is blank'
+    $parameters[2]='other-user'
+    $rejected=$false;try{$null=$save.Invoke($null,$parameters)}catch{$rejected=$_.Exception.ToString().Contains('更换账号')}
+    Assert $rejected 'Native save rejects changing accounts without a new password'
+    $parameters[3].Dispose()
+    $parameters[3]=$secret
+    $null=$save.Invoke($null,$parameters)
+    $changed=Import-Clixml -LiteralPath (Join-Path $isolated 'credential.xml')
+    Assert ($changed.UserName -ceq 'other-user' -and $changed.GetNetworkCredential().Password -ceq $sentinel) 'Native save passes a replacement SecureString without losing characters'
+
     $beforeConfig=(Get-FileHash -LiteralPath (Join-Path $destination 'config.json')).Hash
     $beforeState=(Get-FileHash -LiteralPath (Join-Path $destination 'recovery-state.json')).Hash
     $platformState.FailNextRegister=$true

@@ -40,6 +40,38 @@ namespace CcutRecovery {
             if(f is SettingsWindow)((SettingsWindow)f).UserBox.Select(0,0);
             Capture(f.Controls[0],name);
         }
+        static void TestEditor() {
+            string folder=Path.Combine(Path.GetTempPath(),"CCUT-EditorTest-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string file=Path.Combine(folder,"config.json");
+            Guid saved=Guid.NewGuid();
+            try {
+                File.WriteAllText(file,"{\"AdapterId\":\""+saved+"\",\"Profiles\":[\"CCUT-5G\",\"CCUT-STU5G\"]}");
+                using(var gate=new System.Threading.ManualResetEventSlim(false))
+                using(var form=AccountEditor.Open(folder,delegate{
+                    if(!gate.Wait(5000))throw new TimeoutException();
+                    return new System.Collections.Generic.List<AccountEditor.Adapter>{
+                        new AccountEditor.Adapter{Id=Guid.NewGuid(),Label="Other"},
+                        new AccountEditor.Adapter{Id=saved,Label="Test Wi-Fi"}};
+                })){
+                    form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;
+                    form.Location=new Point(-20000,-20000);form.Show();Application.DoEvents();
+                    Require(form.Visible&&form.ProfilesBox.Lines.Length==2&&!form.SaveAction.Enabled&&!form.AdapterBox.Enabled,
+                            "Open before adapter discovery finishes");
+                    form.UserBox.Text="demo-student";
+                    gate.Set();
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    while(!form.SaveAction.Enabled&&timer.ElapsedMilliseconds<5000){
+                        Application.DoEvents();System.Threading.Thread.Sleep(5);
+                    }
+                    Require(form.SaveAction.Enabled&&form.AdapterBox.Text=="Test Wi-Fi"&&form.UserBox.Text=="demo-student",
+                            "Restore saved adapter by GUID without losing edits");
+                    form.Close();
+                }
+            }finally{
+                File.Delete(file);Directory.Delete(folder);
+            }
+        }
         [STAThread] static int Main(string[] args){
             try {
                 if(args.Length>1)CampusWindow.EnableDpi();
@@ -48,6 +80,7 @@ namespace CcutRecovery {
                 using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=Math.Max(1f,g.DpiX/96f);
                 Console.WriteLine("Scale: "+scale);
                 output=Path.GetFullPath(args[0]);Directory.CreateDirectory(output);
+                TestEditor();
                 foreach(bool editing in new[]{false,true})using(var f=new SettingsWindow(editing,editing)){
                     f.AdapterBox.Items.Add("Wi-Fi  ·  Wireless 802.11ax");f.AdapterBox.SelectedIndex=0;
                     f.ProfilesBox.Text="CCUT-5G\r\nCCUT-STU5G";f.DesktopBox.Checked=!editing;
@@ -87,7 +120,7 @@ namespace CcutRecovery {
                     Require(actions==6,"Menu callbacks");
                     status.Close();
                 }
-                Console.WriteLine("PASS: Windows forms, independent button repaints, account inputs, menu states, actions and countdown. No network or installed settings used.");
+                Console.WriteLine("PASS: Windows forms, independent button repaints, asynchronous editor, account inputs, menu states, actions and countdown. No network or installed settings used.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         }

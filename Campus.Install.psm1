@@ -31,7 +31,10 @@ function Save-CampusSettingsCredential {
     $pending=$Path+'.new'
     try {
         $credential | Export-Clixml -LiteralPath $pending
-        if(Test-Path -LiteralPath $Path){[IO.File]::Replace($pending,$Path,$null)}else{[IO.File]::Move($pending,$Path)}
+        # PowerShell 5.1 coerces $null to an invalid empty backup path for File.Replace.
+        if(Test-Path -LiteralPath $Path){
+            [IO.File]::Replace($pending,$Path,[Management.Automation.Language.NullString]::Value)
+        }else{[IO.File]::Move($pending,$Path)}
     } finally {if(Test-Path -LiteralPath $pending){Remove-Item -LiteralPath $pending -Force};$credential=$null}
 }
 
@@ -74,7 +77,7 @@ function Set-CampusAppRegistration {
     param([string]$Directory)
     $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CCUT-AutoLogin'
     $null=New-Item -Path $key -Force
-    $values=@{DisplayName='CCUT 校园网自动恢复';DisplayVersion='1.2.1';Publisher='CCUT AutoLogin';InstallLocation=$Directory;DisplayIcon=(Join-Path $Directory 'Campus.Settings.exe');UninstallString=('"'+(Join-Path $Directory 'Campus.Settings.exe')+'" --uninstall')}
+    $values=@{DisplayName='CCUT 校园网自动恢复';DisplayVersion='1.2.2';Publisher='CCUT AutoLogin';InstallLocation=$Directory;DisplayIcon=(Join-Path $Directory 'Campus.Settings.exe');UninstallString=('"'+(Join-Path $Directory 'Campus.Settings.exe')+'" --uninstall')}
     foreach($pair in $values.GetEnumerator()){Set-ItemProperty -LiteralPath $key -Name $pair.Key -Value $pair.Value}
     New-ItemProperty -LiteralPath $key -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
     New-ItemProperty -LiteralPath $key -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null
@@ -151,6 +154,27 @@ function Install-CampusSettings {
     return @{Backup=$backup;Warnings=$warnings;AutoStartEnabled=(-not $oldTask -or $oldEnabled)}
 }
 
+# Used by the native editor on Save only. Reload settings to keep unrelated changes.
+function Update-CampusAccount {
+    [CmdletBinding()]
+    param([string]$Directory,[string]$AdapterId,[string]$UserName,[string[]]$Profiles,
+          [Security.SecureString]$Password,[switch]$Desktop,[hashtable]$Platform)
+    if(-not $UserName.Trim()){throw '请填写校园网账号。'}
+    if($null -eq $Password){
+        $saved=Import-Clixml -LiteralPath (Join-Path $Directory 'credential.xml') -ErrorAction Stop
+        if($saved -isnot [Management.Automation.PSCredential] -or $UserName.Trim() -cne $saved.UserName){
+            throw '更换账号时请重新填写密码。'
+        }
+    }
+    $existing=Get-Content -LiteralPath (Join-Path $Directory 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $config=Get-CampusSettingsConfig $existing $AdapterId $Profiles
+    $result=Install-CampusSettings -Source $Directory -Directory $Directory -Config $config -UserName $UserName.Trim() -Password $Password -SettingsOnly -Desktop:$Desktop -Platform $Platform
+    $message=@('设置已保存。')
+    if(-not $result.AutoStartEnabled){$message+='原自动启动任务处于禁用状态，已保持禁用。'}
+    if($result.Warnings.Count){$message+=$result.Warnings}
+    return ($message -join [Environment]::NewLine)
+}
+
 function Uninstall-CampusSettings {
     param([string]$Directory)
     Import-Module ScheduledTasks -ErrorAction Stop
@@ -173,4 +197,4 @@ function Uninstall-CampusSettings {
     if(Test-Path -LiteralPath $Directory){Remove-Item -LiteralPath $Directory -Recurse -Force}
 }
 
-Export-ModuleMember -Function Get-CampusSettingsConfig,Save-CampusSettingsCredential,Install-CampusSettings,Uninstall-CampusSettings
+Export-ModuleMember -Function Get-CampusSettingsConfig,Save-CampusSettingsCredential,Install-CampusSettings,Update-CampusAccount,Uninstall-CampusSettings

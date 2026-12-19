@@ -5,7 +5,7 @@
 <p align="center">连接校园 Wi-Fi、完成 Dr.COM 网页认证，断网后按需重试。<br>正在用手机热点或有线网络时，保留当前连接。</p>
 
 <p align="center">
-  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.2.1">Windows 1.2.1</a> ·
+  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.2.2">Windows 1.2.2</a> ·
   <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1">Ubuntu 1.0.1</a> ·
   <a href="ubuntu/README.md">Ubuntu 使用说明</a> ·
   <a href="CONTRIBUTING.md">开发与测试</a>
@@ -23,7 +23,7 @@
 
 | 平台 | 下载 | 适合的场景 |
 | --- | --- | --- |
-| Windows 10 / 11 | [安装程序](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.1/CCUT-AutoRecover-Setup-1.2.1.exe) · [SHA-256](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.1/CCUT-AutoRecover-Setup-1.2.1.exe.sha256) | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
+| Windows 10 / 11 | [安装程序](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.2/CCUT-AutoRecover-Setup-1.2.2.exe) · [SHA-256](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.2/CCUT-AutoRecover-Setup-1.2.2.exe.sha256) | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
 | Ubuntu 22.04 及以上 | [命令行版](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1) · [安装和管理](ubuntu/README.md) | 通过 SSH 管理无桌面主机。使用 NetworkManager 事件，支持路由器 NAT 后的认证，不主动切换 Wi-Fi |
 
 此仓库为私有仓库，下载需要登录有访问权限的 GitHub 账号。两个平台分别发布。本页以 Windows 为主。
@@ -36,11 +36,11 @@
 
 ### 2. 安装并填写账号
 
-运行 **CCUT-AutoRecover-Setup-1.2.1.exe**。按当前 Windows 用户安装。安装包没有数字签名，可以在下载目录用 PowerShell 计算摘要，与发布页提供的校验文件核对。
+运行 **CCUT-AutoRecover-Setup-1.2.2.exe**。按当前 Windows 用户安装。安装包没有数字签名，可以在下载目录用 PowerShell 计算摘要，与发布页提供的校验文件核对。
 
 ```powershell
-Get-FileHash .\CCUT-AutoRecover-Setup-1.2.1.exe -Algorithm SHA256
-Get-Content .\CCUT-AutoRecover-Setup-1.2.1.exe.sha256
+Get-FileHash .\CCUT-AutoRecover-Setup-1.2.2.exe -Algorithm SHA256
+Get-Content .\CCUT-AutoRecover-Setup-1.2.2.exe.sha256
 ```
 
 | 首次安装 | 已有账号 |
@@ -59,7 +59,7 @@ Get-Content .\CCUT-AutoRecover-Setup-1.2.1.exe.sha256
 
 ### 3. 确认工作状态
 
-左键单击图标，查看状态窗口上方的说明。刚启动时会给系统留出联网时间，网络稳定后「下次检查」显示「网络变化时」。**目标网络列出允许自动连接的 Wi-Fi，当前连接情况请看窗口上方。** 打开状态窗口只读取已有状态。
+左键单击图标，查看状态窗口上方的说明。刚启动时会给系统留出联网时间，网络稳定后「下次检查」显示「网络变化时」。**目标网络列出允许自动连接的 Wi-Fi，当前连接情况请看窗口上方。** 打开状态窗口只读取已有状态。点击「账号与设置」会直接打开设置窗口，程序在后台读取物理无线网卡。确认网卡后即可保存。
 
 ## 托盘与日常操作
 
@@ -150,7 +150,7 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\Test-Package.ps1
 | --- | --- |
 | `Campus.Controller.cs`、`Campus.Policy.cs` | 系统事件、恢复时机、暂停和重试 |
 | `Campus.Configuration.cs`、`Campus.Native.cs` | 网络名单、无线接口与网段判断 |
-| `Campus.Art.cs`、`Campus.Visuals.cs` | 图标、校园插画、状态窗口、设置与托盘 |
+| `Campus.Editor.cs`、`Campus.Art.cs`、`Campus.Visuals.cs` | 图标、校园插画、状态窗口、设置与托盘 |
 | `Campus.Setup.ps1`、`Campus.Install.psm1`、`Campus.Package.cs` | 用户设置、安装事务、快捷方式与卸载 |
 | `Campus.Auth.ps1`、`Campus.Core.psm1` | 认证检查和提交 |
 | [ubuntu/](ubuntu/README.md) | 无桌面环境的服务与命令行工具 |
