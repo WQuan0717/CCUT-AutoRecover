@@ -24,6 +24,8 @@ try {
     Assert ((Run-Gui $package ('--extract-only "'+$payload+'"') '') -eq 0) 'Single EXE extracts its embedded payload to a new directory containing spaces'
     $manifest=Get-Content -LiteralPath (Join-Path $payload 'package-manifest.json') -Raw | ConvertFrom-Json
     Assert ($manifest.Version -eq '1.3.0') 'Installer manifest has release version'
+    $moduleText=[IO.File]::ReadAllText((Join-Path $payload 'Campus.Install.psm1'))
+    Assert ($moduleText.Contains("DisplayVersion='$($manifest.Version)'")) 'Installed Apps display version matches release'
     foreach($file in $manifest.Files){Assert ((Get-FileHash -LiteralPath (Join-Path $payload $file.Name)).Hash -eq $file.Sha256) ('Embedded hash matches '+$file.Name)}
     $names=@(Get-ChildItem -LiteralPath $payload -Name)
     Assert (@($names | Where-Object {$_ -match 'credential|config\.json|recovery-state|runtime-status|diagnostic|\.log$|^backup'}).Count -eq 0) 'Package excludes saved credentials, machine settings and logs'
