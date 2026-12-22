@@ -90,12 +90,12 @@ namespace CcutRecovery {
             g.Clear(BackColor);
             Ui.Ready(g,scale);
             float w=Width/scale,h=Height/scale;
-            Color ink=kind==1?Color.White:Art.Pine;
-            Color fill=kind==1?Art.Pine:kind==2?Color.White:BackColor;
-            if(Enabled&&(over||down))fill=kind==1?Art.C(down?0x174B45:0x347D72):Art.C(down?0xD3E7DF:0xEBF6EF);
-            if(!Enabled){fill=Art.C(0xE8EEEB);ink=Art.C(0x70857D);}
+            Color ink=kind==1?(Art.Dark?Art.Paper:Art.Panel):Art.Pine;
+            Color fill=kind==1?Art.Pine:kind==2?Art.Panel:BackColor;
+            if(Enabled&&(over||down))fill=Art.Dark?(kind==1?Art.C(0xB1E6D3):Art.Mint):kind==1?Art.C(down?0x174B45:0x347D72):Art.C(down?0xD3E7DF:0xEBF6EF);
+            if(!Enabled){fill=Art.Dark?Art.Border:Art.C(0xE8EEEB);ink=Art.Soft;}
             Art.Box(g,fill,1,1,w-2,h-2,Math.Min(10,(h-2)/2),
-                Focused&&ShowFocusCues?Art.C(0x448FB6):kind==2?Art.C(0xCEDFD7):fill);
+                Focused&&ShowFocusCues?Art.C(0x448FB6):kind==2?Art.Border:fill);
             float shift=Text.Length==0?0:Text.Length*7f+4;
             if(!String.IsNullOrEmpty(Symbol))Ui.Glyph(g,Symbol,w/2-shift-9,h/2-9,ink,18);
             if(Text.Length!=0)Ui.Write(g,Text,Symbol==""?0:23,0,w-(Symbol==""?0:23),h,14,ink,kind==1,StringAlignment.Center);
@@ -127,13 +127,39 @@ namespace CcutRecovery {
             ClientSize=new Size(Math.Min(screen.Width-20,D(w)+(height<D(h)?SystemInformation.VerticalScrollBarWidth:0)),height);
             page.Paint+=delegate(object sender,PaintEventArgs e){
                 Ui.Ready(e.Graphics,Zoom);
-                Art.Landscape(e.Graphics,PageWidth,Banner);
+                if(Banner>0)Art.Landscape(e.Graphics,PageWidth,Banner);
                 Render(e.Graphics);
             };
             KeyPreview=true;
             KeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.KeyCode==Keys.Escape&&CancelButton==null){e.Handled=true;Close();}
             };
+        }
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int key,ref int value,int size);
+        bool paletteDark=Art.Dark;
+        protected override void OnHandleCreated(EventArgs e){
+            base.OnHandleCreated(e);TitleTone();
+        }
+        protected override void WndProc(ref Message m){
+            base.WndProc(ref m);
+            if((m.Msg==0x1A||m.Msg==0x31A)&&IsHandleCreated&&!IsDisposed)ApplyTheme();
+        }
+        void ApplyTheme(){
+            Art.Dark=Art.SystemDark();
+            if(Art.Dark==paletteDark)return;
+            paletteDark=Art.Dark;
+            BackColor=page.BackColor=Art.Paper;
+            foreach(Control control in page.Controls){
+                if(control.BackColor.ToArgb()==Color.White.ToArgb()||control.BackColor.ToArgb()==Art.C(0x192A28).ToArgb())
+                    control.BackColor=Art.Panel;
+                else if(control.BackColor.ToArgb()==Art.C(0xF5F8F6).ToArgb()||control.BackColor.ToArgb()==Art.C(0x101B1B).ToArgb())control.BackColor=Art.Paper;
+                if(control is TextBox||control is ComboBox||control is CheckBox)control.ForeColor=Art.Ink;
+                else if(control is Label)control.ForeColor=Art.Soft;
+            }
+            TitleTone();Invalidate(true);
+        }
+        void TitleTone(){
+            try{int dark=Art.Dark?1:0;DwmSetWindowAttribute(Handle,20,ref dark,4);}catch{}
         }
         protected override void Dispose(bool disposing){if(disposing&&mark!=null)mark.Dispose();base.Dispose(disposing);}
         protected virtual void Render(Graphics g){}
@@ -147,11 +173,11 @@ namespace CcutRecovery {
             return Place(b,x,y,w,h);
         }
         protected void Card(Graphics g,int y,int h) {
-            Art.Box(g,Color.White,20,y,PageWidth-40,h,15,Art.Border);
+            Art.Box(g,Art.Panel,20,y,PageWidth-40,h,15,Art.Border);
         }
         protected void Eyebrow(Graphics g,string text,bool stopped,bool issue) {
             Color dot=stopped?Art.Soft:issue?Art.Gold:Art.Pine;
-            Art.Box(g,Color.FromArgb(195,Color.White),24,20,40+text.Length*12,27,13);
+            Art.Box(g,Color.FromArgb(195,Art.Panel),24,20,40+text.Length*12,27,13);
             using(var b=new SolidBrush(dot))g.FillEllipse(b,36,30,7,7);
             Ui.Write(g,text,49,20,96,26,12,dot,true);
         }
@@ -171,10 +197,10 @@ namespace CcutRecovery {
             UserBox=Input("学号或校园网账号",47,199,210,24,false);
             PasswordBox=Input("校园网认证密码",303,199,175,24,false);
             PasswordBox.UseSystemPasswordChar=true;
-            reveal=ActionAt("","eye",0,488,193,31,31,TogglePassword);reveal.BackColor=Color.White;
+            reveal=ActionAt("","eye",0,488,193,31,31,TogglePassword);reveal.BackColor=Art.Panel;
             reveal.AccessibleName="显示密码";
             AdapterBox=Place(new ComboBox{AccessibleName="无线网卡",DropDownStyle=ComboBoxStyle.DropDownList,
-                FlatStyle=FlatStyle.Flat,DisplayMember="Label",ForeColor=Art.Ink,BackColor=Color.White},46,337,468,28);
+                FlatStyle=FlatStyle.Flat,DisplayMember="Label",ForeColor=Art.Ink,BackColor=Art.Panel},46,337,468,28);
             AdapterBox.DropDownWidth=D(490);
             ProfilesBox=Input("校园网 Wi-Fi 名称，每行一个",47,423,467,48,true);
             DesktopBox=Place(new CheckBox{Text="创建桌面设置快捷方式",AutoSize=false,ForeColor=Art.Ink,BackColor=Art.Paper},26,500,300,30);
@@ -186,7 +212,7 @@ namespace CcutRecovery {
             AcceptButton=SaveAction;CancelButton=CancelAction;
         }
         TextBox Input(string caption,int x,int y,int width,int height,bool multi){
-            var t=new TextBox{AccessibleName=caption,ForeColor=Art.Ink,BackColor=Color.White,
+            var t=new TextBox{AccessibleName=caption,ForeColor=Art.Ink,BackColor=Art.Panel,
                 BorderStyle=BorderStyle.None,Multiline=multi,ScrollBars=multi?ScrollBars.Vertical:ScrollBars.None};
             t.Enter+=delegate{Redraw();};t.Leave+=delegate{Redraw();};
             return Place(t,x,y,width,height);
@@ -204,7 +230,7 @@ namespace CcutRecovery {
             base.OnDeactivate(e);
         }
         void Field(Graphics g,Control c,int x,int y,int width,int height) {
-            Art.Box(g,Color.White,x,y,width,height,8,c.Focused?Art.Pine:Art.C(0xCEDCD7));
+            Art.Box(g,Art.Panel,x,y,width,height,8,c.Focused?Art.Pine:Art.Border);
         }
         protected override void Render(Graphics g){
             Ui.Write(g,"CCUT   ·   自动恢复",26,17,250,25,13,Art.Pine,true);
@@ -228,8 +254,39 @@ namespace CcutRecovery {
 
 #if !SETTINGS_ONLY
     // A view of the last observation. Refreshing a window never triggers a network check.
+    internal sealed class PausePicker : CampusWindow {
+        public int Minutes;
+        public PausePicker():base(336,318,0,"暂停自动连接"){
+            Add("15 分钟",15,65); Add("1 小时",60,123);
+            Add("直到下次启动程序",-1,181); Add("直到手动恢复",-2,239);
+        }
+        void Add(string text,int minutes,int y){
+            ActionAt(text,"",2,22,y,292,46,delegate{Minutes=minutes;DialogResult=DialogResult.OK;});
+        }
+        protected override void Render(Graphics g){
+            Ui.Write(g,"保持当前网络，暂停多久？",24,13,300,40,17,Art.Ink,true);
+        }
+    }
+    internal sealed class Diagnosis : CampusWindow {
+        public string[] Values = new string[0];
+        public Diagnosis():base(454,405,0,"网络诊断"){
+            ActionAt("关闭","",1,314,343,118,42,Close);
+        }
+        public void Report(string[] values){Values=values;Redraw();}
+        protected override void Render(Graphics g){
+            Ui.Write(g,"网络诊断",24,15,190,36,19,Art.Ink,true);
+            Ui.Write(g,"仅检测，不切换网络或提交认证",24,54,410,24,13,Art.Soft);
+            Card(g,90,238);
+            string[] headers={"无线网络","校园网关","DNS 解析","校园出口","互联网","代理与隧道"};
+            for(int i=0;i<headers.Length;i++){
+                int y=97+i*37;
+                Ui.Write(g,headers[i],37,y,105,37,14,Art.Soft);
+                Ui.Write(g,i<Values.Length?Values[i]:"检测中…",137,y,275,37,14,Art.Ink,true,StringAlignment.Far);
+            }
+        }
+    }
     internal sealed class MonitorView {
-        public string State,Targets;
+        public string State,Targets,PauseInfo;
         public int Checks;
         public bool Campus,Busy;
         public DateTime Next;
@@ -274,7 +331,7 @@ namespace CcutRecovery {
                 switch(State){
                     case "Online": return Campus?"校园网已连接，正在监听网络变化。":"当前网络可用，将保留现有连接。";
                     case "Stabilizing": return "连接稳定后将停止定时检查。";
-                    case "Paused": return "保持当前网络，恢复后再检查连接。";
+                    case "Paused": return PauseInfo??"保持当前网络，恢复后再检查连接。";
                     case "ManualGrace": return "暂时保留你的网络选择。";
                     case "WifiOff": return "开启 Wi-Fi 后再尝试连接。";
                     case "WaitingForPortal":return "已连上 Wi-Fi，稍后重试认证。";
@@ -308,10 +365,11 @@ namespace CcutRecovery {
         readonly Timer timer=new Timer{Interval=1000};
         MonitorView view;
         string previousPlan;
-        public MonitorWindow(Func<MonitorView> read,Action toggle,Action attempt,Action settings,Action logs)
+        public MonitorWindow(Func<MonitorView> read,Action toggle,Action attempt,Action settings,Action logs,Action diagnose=null)
           :base(500,478,144,"CCUT 校园网自动恢复") {
             this.read=read;
-            ActionAt("打开日志","log",0,350,174,113,32,logs).BackColor=Color.White;
+            ActionAt("网络诊断","wifi",0,224,174,114,32,diagnose).BackColor=Art.Panel;
+            ActionAt("打开日志","log",0,350,174,113,32,logs).BackColor=Art.Panel;
             ActionAt("账号与设置","settings",0,20,405,137,46,settings);
             pause=ActionAt("","pause",2,169,405,145,46,toggle);
             retry=ActionAt("","retry",1,326,405,154,46,attempt);
@@ -360,7 +418,7 @@ namespace CcutRecovery {
         public TrayMenu(float scale,Func<MonitorView> read,Action show,Action toggle,Action attempt,Action settings,Action logs,Action quit) {
             this.scale=scale;this.read=read;
             MinimumSize=new Size(D(248),0);
-            ShowImageMargin=false;ShowCheckMargin=false;BackColor=Color.White;
+            ShowImageMargin=false;ShowCheckMargin=false;BackColor=Art.Panel;
             Padding=new Padding(D(6),D(6),D(6),D(6));
             Renderer=new MenuPainter(scale);
             Header=Item("查看运行状态","status",show,74);
@@ -371,11 +429,11 @@ namespace CcutRecovery {
             Item("打开运行日志","log",logs,40);
             Items.Add(new ToolStripSeparator());
             Item("退出本次运行","exit",quit,40);
-            Opening+=delegate {Sync();};Sync();
+            Opening+=delegate {Art.Dark=Art.SystemDark();BackColor=Art.Panel;Sync();};Sync();
         }
         private ToolStripMenuItem Item(string label,string symbol,Action run,int height){
             var item=new ToolStripMenuItem(label,null,delegate{run();});
-            item.AutoSize=false;item.Size=new Size(D(238),D(height));item.Tag=symbol;
+            item.AutoSize=false;item.Size=new Size(D(241),D(height));item.Tag=symbol;
             Items.Add(item);return item;
         }
         public void Sync(){
@@ -389,25 +447,29 @@ namespace CcutRecovery {
         private sealed class MenuPainter : ToolStripRenderer {
             readonly float scale;
             public MenuPainter(float scale){this.scale=scale;}
-            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Color.White);}
+            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Art.Panel);}
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){
                 using(var p=new Pen(Art.Border))e.Graphics.DrawRectangle(p,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);
             }
             protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){
-                using(var p=new Pen(Art.Border))e.Graphics.DrawLine(p,14,e.Item.Height/2,e.Item.Width-14,e.Item.Height/2);
+                using(var p=new Pen(Art.Border))e.Graphics.DrawLine(p,14*scale,e.Item.Height/2,e.Item.Width-14*scale,e.Item.Height/2);
             }
             protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
                 var g=e.Graphics;var saved=g.Save();Ui.Ready(g,scale);
-                var item=e.Item;float w=item.Width/scale,h=item.Height/scale;
+                var item=e.Item;
+                // WinForms gives fixed items and separators different widths. Center the drawing on the menu.
+                int inset=Math.Max(item.Bounds.Left,e.ToolStrip.ClientSize.Width-item.Bounds.Right);
+                float w=(e.ToolStrip.ClientSize.Width-2*inset)/scale,h=item.Height/scale;
+                g.TranslateTransform((inset-item.Bounds.Left)/scale,0);
                 string tag=(string)item.Tag;
                 Color ink=item.Enabled?Art.Ink:Art.C(0xA9B5B0);
                 if(tag=="status"){
-                    Art.Box(g,item.Selected?Art.C(0xD8EEE5):Art.C(0xEDF6EF),5,4,w-7,h-9,10);
+                    Art.Box(g,item.Selected?Art.Mint:(Art.Dark?Art.Paper:Art.C(0xEDF6EF)),3,4,w-6,h-9,12);
                     using(var mark=Art.Mark((int)Math.Round(scale*44),0))g.DrawImage(mark,12,15,44,44);
-                    Ui.Write(g,item.Text,65,11,w-70,27,15,Art.Ink,true);
-                    Ui.Write(g,"查看运行状态  ›",65,36,w-73,23,12,Art.Pine);
+                    Ui.Write(g,item.Text,65,13,w-70,27,15,Art.Ink,true);
+                    Ui.Write(g,"查看运行状态  ›",65,38,w-73,23,12,Art.Pine);
                 }else{
-                    if(item.Selected&&item.Enabled)Art.Box(g,Art.Mint,5,1,w-7,h-2,7);
+                    if(item.Selected&&item.Enabled)Art.Box(g,Art.Mint,3,1,w-6,h-2,7);
                     Ui.Glyph(g,tag,17,(h-19)/2,item.Enabled?Art.Pine:ink,19);
                     Ui.Write(g,item.Text,49,0,w-52,h,14,ink);
                 }

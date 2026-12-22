@@ -18,8 +18,8 @@ using System.Xml;
 
 [assembly: System.Reflection.AssemblyTitle("CCUT 校园网自动恢复")]
 [assembly: System.Reflection.AssemblyProduct("CCUT AutoRecover")]
-[assembly: System.Reflection.AssemblyVersion("1.2.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.3.0.0")]
 
 namespace CcutRecovery {
     internal sealed class Reply { public int Status; public string Body = ""; public string Location = ""; }
@@ -79,6 +79,10 @@ namespace CcutRecovery {
         private int lastBadge=-1;
         private bool inAction;
         private MonitorWindow monitor;
+        readonly System.Windows.Forms.Timer deadline=new System.Windows.Forms.Timer{Interval=15000};
+        readonly Outage outage=new Outage();
+        Diagnosis diagnosis;
+        bool picking;
         private Process settingsProcess;
         private CancellationTokenSource cancellation;
         private bool busy, disposed, suspended;
@@ -100,6 +104,9 @@ namespace CcutRecovery {
         public Controller(string root, Configuration configuration) {
             directory=root; dataDirectory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CCUT-AutoLogin"); config=configuration;
             policy = LoadPolicy(); policy.SuccessSince=DateTime.MinValue;
+            if(policy.Expired(DateTime.UtcNow,true)){policy.SetPause(0,DateTime.UtcNow);policy.State="Starting";}
+            deadline.Tick+=delegate{CheckDeadline();};
+            deadline.Enabled=policy.Paused&&policy.PauseEndTicks>0;
             wifi = new Wifi(config.AdapterId);
             ShowInTaskbar=false; FormBorderStyle=FormBorderStyle.FixedToolWindow; Opacity=0;
             float scale;
@@ -131,9 +138,13 @@ namespace CcutRecovery {
             stopEvent=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\CCUT-Recovery-Stop-"+WindowsIdentity.GetCurrent().User.Value);
             stopRegistration=ThreadPool.RegisterWaitForSingleObject(stopEvent,delegate(object unused,bool timeout) { Post(delegate { Close(); }); },null,Timeout.Infinite,false);
         }
+        protected override void WndProc(ref Message m){
+            base.WndProc(ref m);
+            if(m.Msg==0x1A||m.Msg==0x31A)Art.Dark=Art.SystemDark();
+        }
         protected override void SetVisibleCore(bool value) { base.SetVisibleCore(false); if (!IsHandleCreated) CreateHandle(); }
-        public void Start() { RefreshUi(); Schedule(20,"Startup",true); Log("监听器已启动：正常联网期间不轮询；离线时按 30/60/120/300 秒重试。"); }
-        public void RequestRetry() { policy.RetryNow(); CancelWork(); warnedAccount=false; Schedule(1,"ExplicitRetry",true); Save(); }
+        public void Start() { Save(); Schedule(20,"Startup",true); Log("监听器已启动：正常联网期间不轮询；离线时按 30/60/120/300 秒重试。"); }
+        public void RequestRetry() { deadline.Stop(); policy.RetryNow(); CancelWork(); warnedAccount=false; Schedule(1,"ExplicitRetry",true); Save(); }
         private void Watch(string channel, string query, Action<XmlDocument> handler) {
             try {
                 EventLogWatcher watcher = new EventLogWatcher(new EventLogQuery(channel,PathType.LogName,query));
@@ -182,7 +193,7 @@ namespace CcutRecovery {
         }
         private void Signal(string kind, bool progress) {
             Post(delegate {
-                if(kind=="Wake")suspended=false;
+                if(kind=="Wake"){suspended=false;outage.Alert(DateTime.UtcNow,false);CheckDeadline();}
                 if (policy.Paused) return;
                 if (kind=="Wake") { CancelWork(); policy.Progress(); }
                 else if (progress) policy.Progress();
@@ -219,6 +230,8 @@ namespace CcutRecovery {
                     if ((!lastVisible && o.CampusVisible) || (!lastConnected && o.CampusConnected) || (!lastPortal && o.PortalReady)) policy.Progress();
                     lastVisible=o.CampusVisible; lastConnected=o.CampusConnected; lastPortal=o.PortalReady;
                     Decision decision=policy.Choose(o,DateTime.UtcNow); Update(decision.State); Save();
+                    if(outage.Alert(DateTime.UtcNow,!o.Online && o.RadioOn && !o.AccessDenied && !policy.AccountBlocked && decision.State!="ManualGrace"))
+                        Notify("网络仍未恢复","已持续离线至少 5 分钟。可打开运行状态，点击网络诊断。");
                     if(decision.Delay==0 && decision.Action=="Wait") { due.Stop(); plannedTime=DateTime.MaxValue; Save(); }
                     if (decision.Delay>0) Schedule(decision.Delay,"Retry",false);
                     if (o.AccessDenied && !warnedPermission) { warnedPermission=true; Notify("需要允许无线信息访问", "无法读取 Wi-Fi 信息。请检查 Windows 的定位设置和桌面应用访问权限；工具不会擅自开启 Wi-Fi。"); }
@@ -338,6 +351,8 @@ namespace CcutRecovery {
             else if((trigger=="ExplicitRetry"||trigger=="UserCheck") && plannedTime!=DateTime.MaxValue && !inAction)state="Checking";
             else if(state=="Paused")state="Starting";
             return new MonitorView { State=state,Checks=checks,Campus=lastConnected,
+                PauseInfo=policy.ResumeOnLaunch?"下次启动程序时自动恢复。":policy.PauseEndTicks>0&&policy.PauseEndTicks<=DateTime.MaxValue.Ticks?
+                    "将在 "+new DateTime(policy.PauseEndTicks,DateTimeKind.Utc).ToLocalTime().ToString("HH:mm")+" 自动恢复。":null,
                 Targets=String.Join("  /  ",config.CampusProfiles()),Next=plannedTime,
                 Busy=busy || state=="Checking" };
         }
@@ -352,7 +367,22 @@ namespace CcutRecovery {
             if(monitor!=null&&!monitor.IsDisposed)monitor.Sync();
         }
         private void TogglePause() {
-            policy.Paused=!policy.Paused;
+            if(picking)return;
+            if(policy.Paused){PauseFor(0);return;}
+            picking=true;
+            try{
+                using(var picker=new PausePicker()){
+                    if(picker.ShowDialog()==DialogResult.OK && !disposed)PauseFor(picker.Minutes);
+                }
+            }finally{picking=false;}
+        }
+        void CheckDeadline(){
+            if(!suspended&&policy.Expired(DateTime.UtcNow,false))PauseFor(0);
+        }
+        void PauseFor(int duration){
+            policy.SetPause(duration,DateTime.UtcNow);
+            deadline.Enabled=duration>0;
+            outage.Alert(DateTime.UtcNow,false);
             CancelWork();
             if(policy.Paused) {
                 due.Stop();plannedTime=DateTime.MaxValue;Update("Paused");
@@ -373,11 +403,71 @@ namespace CcutRecovery {
         }
         private void ShowStatus() {
             if(monitor==null||monitor.IsDisposed) {
-                monitor=new MonitorWindow(Snapshot,TogglePause,TryFromUi,OpenSettings,OpenLog);
+                monitor=new MonitorWindow(Snapshot,TogglePause,TryFromUi,OpenSettings,OpenLog,Diagnose);
                 monitor.Show();
             }
             if(monitor.WindowState==FormWindowState.Minimized)monitor.WindowState=FormWindowState.Normal;
             monitor.Sync();monitor.Activate();
+        }
+        void Diagnose(){
+            if(diagnosis!=null&&!diagnosis.IsDisposed){diagnosis.Activate();return;}
+            var window=diagnosis=new Diagnosis();
+            var cts=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var token=cts.Token;
+            window.FormClosed+=delegate{cts.Cancel();cts.Dispose();};
+            window.Show(monitor);
+            Task.Run(delegate{return Probe(token);}).ContinueWith(delegate(Task<string[]> t){
+                var result=t.Status==TaskStatus.RanToCompletion?t.Result:null;
+                if(t.IsFaulted)GC.KeepAlive(t.Exception);
+                Post(delegate{if(!window.IsDisposed)window.Report(result??new[]{"检测未完成","—","—","—","—","—"});});
+            });
+        }
+        string[] Probe(CancellationToken token){
+            string[] rows={"无法读取","未连接校园网","未确认","未检测","未确认","未检测到"};
+            string address=null;
+            try{
+                using(var device=new Wifi(config.AdapterId)){
+                    var state=device.Read(false,config.CampusProfiles(),token);
+                    rows[0]=!state.RadioOn?"无线已关闭":!state.Connected?"未连接":config.IsCampusProfile(state.Profile)?"已连接校园网":"其他网络";
+                }
+            }catch(Win32Exception){rows[0]="请检查无线权限";}catch{}
+            token.ThrowIfCancellationRequested();
+            try{
+                address=CampusAddress();
+                bool tunnel=false;
+                foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces()){
+                    if(adapter.OperationalStatus!=OperationalStatus.Up)continue;
+                    if(Regex.IsMatch(adapter.Description+" "+adapter.Name,@"(?i)tailscale|wintun|wireguard|\btun\b|clash|mihomo|sakuracat"))tunnel=true;
+                    if(address==null||!adapter.Id.Equals(config.AdapterId,StringComparison.OrdinalIgnoreCase))continue;
+                    rows[1]="无响应或禁用 ICMP";
+                    foreach(var gw in adapter.GetIPProperties().GatewayAddresses){
+                        if(gw.Address.AddressFamily!=AddressFamily.InterNetwork||!config.IsCampusAddress(address,gw.Address.ToString()))continue;
+                        try{using(var ping=new Ping()){
+                            var r=ping.Send(gw.Address,1000);
+                            if(r.Status==IPStatus.Success)rows[1]="可达 · "+r.RoundtripTime+" ms";
+                        }}catch{}
+                        break;
+                    }
+                }
+                bool proxy=Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Internet Settings","ProxyEnable",0))==1;
+                rows[5]=proxy?(tunnel?"系统代理 / 隧道网卡":"系统代理"):tunnel?"隧道网卡":"未检测到";
+            }catch{rows[5]="未确认";}
+            try{
+                var dns=System.Net.Dns.GetHostAddressesAsync("www.msftconnecttest.com");
+                if(dns.Wait(3000,token)&&dns.Result.Length>0)rows[2]="解析成功";
+                else rows[2]="无结果或超时";
+            }catch{rows[2]="未能解析";}
+            token.ThrowIfCancellationRequested();
+            if(address!=null){
+                rows[3]="未通过，请检查认证";
+                try{
+                    var probe=Transport.Get("http://www.msftconnecttest.com/connecttest.txt",address,token);
+                    if(probe.Status==200&&probe.Body.Trim()=="Microsoft Connect Test")rows[3]="探测通过";
+                    else if(probe.Status>=300&&probe.Status<400)rows[3]="重定向，可能需要认证";
+                }catch(OperationCanceledException){throw;}catch{}
+            }
+            rows[4]=Transport.Online(token)?"探测通过":"未通过互联网探测";
+            return rows;
         }
         private void OpenLog() {
             string path=Path.Combine(dataDirectory,"recovery.log");
@@ -406,7 +496,7 @@ namespace CcutRecovery {
             } catch { MessageBox.Show("未能打开设置，请重新运行 CCUT 安装包。","CCUT 自动恢复",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
         }
         protected override void OnFormClosed(FormClosedEventArgs e) {
-            disposed=true; CancelWork(); due.Stop(); due.Dispose();
+            disposed=true; deadline.Dispose(); if(diagnosis!=null&&!diagnosis.IsDisposed)diagnosis.Close(); CancelWork(); due.Stop(); due.Dispose();
             NetworkChange.NetworkAddressChanged-=AddressChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged-=PowerChanged;
             foreach(EventLogWatcher w in watchers) { w.Enabled=false; w.Dispose(); }

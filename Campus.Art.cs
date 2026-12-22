@@ -6,8 +6,18 @@ using System.Runtime.InteropServices;
 namespace CcutRecovery {
     // Logical vector coordinates, shared by the Windows resources, tray and forms.
     internal static class Art {
-        public static readonly Color Ink = C(0x213F42), Soft = C(0x577174), Pine = C(0x276C62),
-            Paper = C(0xF5F8F6), Border = C(0xDEE8E3), Mint = C(0xE4F2EA), Gold = C(0xAA6824);
+        public static bool Dark=SystemDark();
+        public static bool SystemDark(){
+            try{return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1))==0;}catch{return false;}
+        }
+        public static Color Ink {get{return C(Dark?0xE0EFEB:0x213F42);}}
+        public static Color Soft {get{return C(Dark?0xABC7BF:0x577174);}}
+        public static Color Pine {get{return C(Dark?0x93D6C1:0x276C62);}}
+        public static Color Paper {get{return C(Dark?0x101B1B:0xF5F8F6);}}
+        public static Color Panel {get{return Dark?C(0x192A28):Color.White;}}
+        public static Color Border {get{return C(Dark?0x344A46:0xDEE8E3);}}
+        public static Color Mint {get{return C(Dark?0x25423C:0xE4F2EA);}}
+        public static Color Gold {get{return C(Dark?0xF8C585:0xAA6824);}}
         public static Color C(int value) { return Color.FromArgb(255,(value>>16)&255,(value>>8)&255,value&255); }
         public static GraphicsPath Round(float x,float y,float w,float h,float r) {
             var path=new GraphicsPath(); float d=r*2;
@@ -134,6 +144,12 @@ namespace CcutRecovery {
             using(var fog=new LinearGradientBrush(new Rectangle(-2,0,94,144),C(0xE1F1EC),Color.FromArgb(0,C(0xE1F1EC)),0f))
                 g.FillRectangle(fog,-1,0,92,144);
             g.Restore(s);
+            if(Dark) {
+                using(var veil=new LinearGradientBrush(new Rectangle(0,0,width,height),C(0x132725),Color.FromArgb(132,Paper),0f)){
+                    veil.Blend=new Blend{Factors=new[]{0f,0.11f,1f},Positions=new[]{0f,.52f,1f}};
+                    g.FillRectangle(veil,0,0,width,height);
+                }
+            }
         }
     }
 }

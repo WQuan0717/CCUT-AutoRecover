@@ -8,6 +8,17 @@ public static class Scenarios {
     public static int Main() {
         try {
             Policy p=new Policy();
+            p.SetPause(15,now);
+            Expect(!p.Expired(now.AddMinutes(14),true)&&p.Expired(now.AddMinutes(15),false),"Timed pause survives restart until expiry");
+            p.SetPause(-1,now);
+            Expect(!p.Expired(now.AddDays(1),false)&&p.Expired(now,true),"Resume on next launch");
+            p.SetPause(-2,now);
+            Expect(!p.Expired(now.AddYears(1),true),"Permanent pause");
+            p.RetryNow();Expect(!p.Paused&&!p.ResumeOnLaunch&&p.PauseEndTicks==0,"Manual retry clears deadline");
+            Outage alert=new Outage();
+            Expect(!alert.Alert(now,true)&&!alert.Alert(now.AddMinutes(4),true)&&alert.Alert(now.AddMinutes(5),true)&&!alert.Alert(now.AddHours(1),true),"Outage only alerts once");
+            Expect(!alert.Alert(now.AddHours(2),false)&&!alert.Alert(now.AddHours(3),true),"New outage starts fresh");
+            p=new Policy();
             Expect(p.Choose(OfflineVisible(),now).Action=="Connect","1: Offline + campus visible connects");
             Observation portal=new Observation { CampusConnected=true, PortalReady=true, Address="10.243.26.195" };
             Expect(p.Choose(portal,now).Action=="Authenticate","1: Connected campus automatically authenticates");

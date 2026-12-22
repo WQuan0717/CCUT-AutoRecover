@@ -19,8 +19,29 @@ namespace CcutRecovery {
         public int Delay;
         public Decision(string action, string state, int delay) { Action = action; State = state; Delay = delay; }
     }
+    internal sealed class Outage {
+        DateTime since; bool sent;
+        public bool Alert(DateTime now,bool failure) {
+            if(!failure){since=DateTime.MinValue;sent=false;return false;}
+            if(since==DateTime.MinValue||now<since)since=now;
+            if(sent||now<since.AddMinutes(5))return false;
+            return sent=true;
+        }
+    }
     public sealed class Policy {
         public bool Paused;
+        public long PauseEndTicks;
+        public bool ResumeOnLaunch;
+        public void SetPause(int minutes,DateTime now) {
+            Paused=minutes!=0;
+            ResumeOnLaunch=minutes==-1;
+            PauseEndTicks=minutes>0?now.AddMinutes(minutes).Ticks:0;
+            ExplicitCampus=false; SuccessSince=OfflineSince=NextAttempt=DateTime.MinValue;
+            RetryLevel=0;
+        }
+        public bool Expired(DateTime now,bool startup) {
+            return Paused && ((startup && ResumeOnLaunch) || (PauseEndTicks>0 && now.Ticks>=PauseEndTicks));
+        }
         public bool AccountBlocked;
         public bool ExplicitCampus;
         public DateTime ManualUntil;
@@ -44,7 +65,7 @@ namespace CcutRecovery {
             ExplicitCampus = false;
         }
         public void RetryNow() {
-            Paused = false; AccountBlocked = false; ExplicitCampus = true;
+            SetPause(0,DateTime.UtcNow); AccountBlocked = false; ExplicitCampus = true;
             ManualUntil = DateTime.MinValue; NextAttempt = DateTime.MinValue;
             RetryLevel = 0; CredentialErrors = 0;
         }

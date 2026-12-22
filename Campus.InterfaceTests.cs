@@ -75,11 +75,21 @@ namespace CcutRecovery {
         [STAThread] static int Main(string[] args){
             try {
                 if(args.Length>1)CampusWindow.EnableDpi();
+                Art.Dark=args.Length>2;
                 Application.EnableVisualStyles();
                 float scale;
                 using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=Math.Max(1f,g.DpiX/96f);
-                Console.WriteLine("Scale: "+scale);
                 output=Path.GetFullPath(args[0]);Directory.CreateDirectory(output);
+                Console.WriteLine("Scale: "+scale);
+                foreach(float factor in new[]{1f,1.25f,1.5f,1.75f,2f}) {
+                    var online=new MonitorView{State="Online",Campus=true,Targets="CCUT-5G",PauseInfo=null};
+                    Action empty=delegate{};
+                    using(var sample=new TrayMenu(factor,()=>online,empty,empty,empty,empty,empty,empty)){
+                        sample.CreateControl();sample.PerformLayout();sample.Size=sample.GetPreferredSize(Size.Empty);
+                        Capture(sample,"tray-"+(int)(factor*100));
+                    }
+                }
+
                 TestEditor();
                 foreach(bool editing in new[]{false,true})using(var f=new SettingsWindow(editing,editing)){
                     f.AdapterBox.Items.Add("Wi-Fi  ·  Wireless 802.11ax");f.AdapterBox.SelectedIndex=0;
@@ -101,6 +111,8 @@ namespace CcutRecovery {
                     menu.Size=menu.GetPreferredSize(Size.Empty);
                     Require(menu.Width>=scale*235 && menu.Height>=scale*270,"Tray dimensions");
                     Capture(menu,"tray");
+                    using(var p=new PausePicker()) Page(p,"pause-menu");
+                    using(var d=new Diagnosis()){d.Report(new[]{"已连接校园网","可达 · 6 ms","解析成功","探测通过","探测通过","系统代理 / 隧道网卡"}); Page(d,"diagnose");}
                     Require(menu.Retry.Enabled&&menu.Pause.Text=="暂停自动连接"&&menu.Retry.Text=="检查连接","Ready actions");
                     v.Campus=false;menu.Sync();
                     Require(v.SwitchNetwork&&menu.Retry.Text=="改连校园网","Confirm when switching");

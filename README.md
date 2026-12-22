@@ -5,7 +5,7 @@
 <p align="center">连接校园 Wi-Fi、完成 Dr.COM 网页认证，断网后按需重试。<br>正在用手机热点或有线网络时，保留当前连接。</p>
 
 <p align="center">
-  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.2.2">Windows 1.2.2</a> ·
+  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases">Windows 1.3.0</a> ·
   <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1">Ubuntu 1.0.1</a> ·
   <a href="ubuntu/README.md">Ubuntu 使用说明</a> ·
   <a href="CONTRIBUTING.md">开发与测试</a>
@@ -23,7 +23,7 @@
 
 | 平台 | 下载 | 适合的场景 |
 | --- | --- | --- |
-| Windows 10 / 11 | [安装程序](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.2/CCUT-AutoRecover-Setup-1.2.2.exe) · [SHA-256](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.2.2/CCUT-AutoRecover-Setup-1.2.2.exe.sha256) | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
+| Windows 10 / 11 | [查看已发布版本](https://github.com/WQuan0717/CCUT-AutoRecover/releases) · 本地构建在 dist 目录 | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
 | Ubuntu 22.04 及以上 | [命令行版](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1) · [安装和管理](ubuntu/README.md) | 通过 SSH 管理无桌面主机。使用 NetworkManager 事件，支持路由器 NAT 后的认证，不主动切换 Wi-Fi |
 
 此仓库为私有仓库，下载需要登录有访问权限的 GitHub 账号。两个平台分别发布。本页以 Windows 为主。
@@ -36,11 +36,11 @@
 
 ### 2. 安装并填写账号
 
-运行 **CCUT-AutoRecover-Setup-1.2.2.exe**。按当前 Windows 用户安装。安装包没有数字签名，可以在下载目录用 PowerShell 计算摘要，与发布页提供的校验文件核对。
+运行 **CCUT-AutoRecover-Setup-1.3.0.exe**。按当前 Windows 用户安装。安装包没有数字签名，可以在下载目录用 PowerShell 计算摘要，与发布页提供的校验文件核对。
 
 ```powershell
-Get-FileHash .\CCUT-AutoRecover-Setup-1.2.2.exe -Algorithm SHA256
-Get-Content .\CCUT-AutoRecover-Setup-1.2.2.exe.sha256
+Get-FileHash .\CCUT-AutoRecover-Setup-1.3.0.exe -Algorithm SHA256
+Get-Content .\CCUT-AutoRecover-Setup-1.3.0.exe.sha256
 ```
 
 | 首次安装 | 已有账号 |
@@ -61,6 +61,18 @@ Get-Content .\CCUT-AutoRecover-Setup-1.2.2.exe.sha256
 
 左键单击图标，查看状态窗口上方的说明。刚启动时会给系统留出联网时间，网络稳定后「下次检查」显示「网络变化时」。**目标网络列出允许自动连接的 Wi-Fi，当前连接情况请看窗口上方。** 打开状态窗口只读取已有状态。点击「账号与设置」会直接打开设置窗口，程序在后台读取物理无线网卡。确认网卡后即可保存。
 
+## Windows 1.3.0
+
+在运行概况中打开「网络诊断」，查看当前无线连接、校园网关、系统 DNS、校园出口、互联网探测结果，以及手动代理和常见隧道网卡的提示。系统 DNS 只探测一个域名。网关可能禁用 ICMP，探测失败不能单独证明网络已断开。隧道名称仅供参考。该操作不扫描无线网络、不尝试重连、不提交账号密码，不写入网络设置。
+
+| 选择暂停时长 | 手动诊断（模拟数据） |
+| :---: | :---: |
+| ![暂停时长](docs/images/pause-menu.png) | ![诊断](docs/images/diagnose.png) |
+
+应用配色跟随 Windows 应用主题。短时断网静默恢复，持续离线满 5 分钟后在下一次自动检查时提醒一次，恢复或暂停后重置。明确的账号或无线权限问题仍会及时提示。
+
+<img src="docs/images/night.png" width="500" alt="深色运行概况">
+
 ## 托盘与日常操作
 
 | 当前可用的是其他网络 | 等待校园网恢复 |
@@ -73,7 +85,7 @@ Get-Content .\CCUT-AutoRecover-Setup-1.2.2.exe.sha256
 | 检查连接 | 已经连接校园网时，立即按现有规则检查联网情况 |
 | 改连校园网 | 正在用其他可用网络或处于手动切网保护期时，先请你确认。切换可能中断正在使用的网络 |
 | 尝试校园网 | 离线时主动发起一次恢复。检查期间、暂停时或 Wi-Fi 关闭时按钮不可用 |
-| 暂停自动连接 | 取消正在等待的恢复操作，保持当前网络。暂停状态会保存到下次启动 |
+| 暂停自动连接 | 取消正在等待的恢复操作，保持当前网络。可选 15 分钟、1 小时、直到程序下次启动或直到手动恢复。定时暂停在重启后继续计时，睡眠期间到期则在唤醒时恢复 |
 | 恢复自动连接 | 重新启用自动恢复并安排检查 |
 | 账号与设置 | 修改账号、网卡或网络名单。账号不变时密码留空可沿用已保存的密码 |
 | 打开运行日志 | 用系统默认应用打开本机的 `recovery.log` |
