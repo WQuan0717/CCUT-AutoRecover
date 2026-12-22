@@ -5,7 +5,7 @@
 <p align="center">连接校园 Wi-Fi、完成 Dr.COM 网页认证，断网后按需重试。<br>正在用手机热点或有线网络时，保留当前连接。</p>
 
 <p align="center">
-  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases">Windows 1.3.0</a> ·
+  <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/v1.3.0">Windows 1.3.0</a> ·
   <a href="https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1">Ubuntu 1.0.1</a> ·
   <a href="ubuntu/README.md">Ubuntu 使用说明</a> ·
   <a href="CONTRIBUTING.md">开发与测试</a>
@@ -23,10 +23,10 @@
 
 | 平台 | 下载 | 适合的场景 |
 | --- | --- | --- |
-| Windows 10 / 11 | [查看已发布版本](https://github.com/WQuan0717/CCUT-AutoRecover/releases) · 本地构建在 dist 目录 | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
+| Windows 10 / 11 | [下载 1.3.0 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.3.0/CCUT-AutoRecover-Setup-1.3.0.exe) · [SHA-256 校验文件](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.3.0/CCUT-AutoRecover-Setup-1.3.0.exe.sha256) | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
 | Ubuntu 22.04 及以上 | [命令行版](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1) · [安装和管理](ubuntu/README.md) | 通过 SSH 管理无桌面主机。使用 NetworkManager 事件，支持路由器 NAT 后的认证，不主动切换 Wi-Fi |
 
-此仓库为私有仓库，下载需要登录有访问权限的 GitHub 账号。两个平台分别发布。本页以 Windows 为主。
+此仓库为私有仓库，下载需要登录有访问权限的 GitHub 账号。两个平台分别发布。本页以 Windows 为主。需要回退时可从[历史版本](https://github.com/WQuan0717/CCUT-AutoRecover/releases)选择对应的安装包。
 
 ## 首次使用
 
