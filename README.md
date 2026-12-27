@@ -26,7 +26,9 @@
 | Windows 10 / 11 | [下载 1.3.0 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.3.0/CCUT-AutoRecover-Setup-1.3.0.exe) · [SHA-256 校验文件](https://github.com/WQuan0717/CCUT-AutoRecover/releases/download/v1.3.0/CCUT-AutoRecover-Setup-1.3.0.exe.sha256) | 笔记本在校园网、手机热点和网线之间切换，需要自动连接与托盘控制 |
 | Ubuntu 22.04 及以上 | [命令行版](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1) · [安装和管理](ubuntu/README.md) | 通过 SSH 管理无桌面主机。使用 NetworkManager 事件，支持路由器 NAT 后的认证，不主动切换 Wi-Fi |
 
-此仓库为私有仓库，下载需要登录有访问权限的 GitHub 账号。两个平台分别发布。本页以 Windows 为主。需要回退时可从[历史版本](https://github.com/WQuan0717/CCUT-AutoRecover/releases)选择对应的安装包。
+[历史版本](https://github.com/WQuan0717/CCUT-AutoRecover/releases)
+
+> 校园网认证使用 HTTP，账号和密码传输时没有 HTTPS 保护。请在可信的校园网络中使用独立密码。反馈问题时请隐去账号、地址和网络名称，勿上传安装目录。
 
 ## 首次使用
 

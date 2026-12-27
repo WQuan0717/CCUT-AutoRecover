@@ -6,6 +6,8 @@
 
 [下载 Ubuntu 安装包](https://github.com/WQuan0717/CCUT-AutoRecover/releases/tag/ubuntu-v1.0.1)
 
+> 校园网认证使用 HTTP，账号和密码传输时没有 HTTPS 保护。请仅添加可信网络。凭据文件未加密，勿上传凭据、配置或原始日志。
+
 ## 安装
 
 先通过 SSH 登录 Ubuntu，以普通用户运行，不要对安装命令使用 `sudo`：

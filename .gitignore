@@ -22,6 +22,18 @@ runtime-status.json
 auth-ticket.txt
 controller-error.txt
 diagnostic.json
+# Locally copied network state and troubleshooting exports
+status.json
+submission.json
+daemon.json
+account_attention
+paused
+config.json.*
+status.json.*
+*.pcap
+*.pcapng
+*.har
+*.pem
 *.log
 *.log.previous
 .env
